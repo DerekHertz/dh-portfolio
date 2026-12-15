@@ -9,18 +9,19 @@
 .home .intro .tagline {
   font-size: clamp(18px, min(1.86vw, 3.2svh), 46px);
   max-width: 27ch;
-  margin-bottom: 0.45em;
-}
-.home .subtagline {
-  font: 500 clamp(15px, min(1.4vw, 2.4svh), 34px)/1.32 var(--font-body);
-  text-wrap: balance;
-  max-width: 37ch;
+  hyphens: none;
   margin-bottom: clamp(16px, 2vw, 36px);
 }
-@media (max-width: 700px), (max-aspect-ratio: 9/10) {
-  .home .subtagline {
-    margin-inline: auto;
-  }
+.home .intro .label {
+  flex-wrap: wrap;
+  row-gap: 2px;
+  font-size: clamp(12px, 1vw, 20px);
+  letter-spacing: 0.1em;
+}
+.home .location {
+  font: 600 clamp(13px, 1vw, 20px)/1.4 var(--font-body);
+  letter-spacing: normal;
+  text-transform: none;
 }
 .home .intro .jelly {
   font-size: clamp(12px, min(1.29vw, 2.2svh), 28px);

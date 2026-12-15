@@ -18,6 +18,27 @@ test("serves existing static assets without a fallback", async () => {
   assert.deepEqual(calls, ["/assets/app.js"]);
 });
 
+test("serves the built Work Index directly without the app shell", async () => {
+  const html = await readFile(new URL("../dist/client/work/index.html", import.meta.url), "utf8");
+  assert.match(html, /<title>Derek Hertzell • Work Index<\/title>/);
+  assert.doesNotMatch(html, /<script/i);
+  const calls = [];
+  const response = await worker.fetch(
+    new Request("https://example.test/work/", { headers: { accept: "text/html" } }),
+    {
+      ASSETS: {
+        fetch: async (request) => {
+          calls.push(new URL(request.url).pathname);
+          return new Response(html, { headers: { "Content-Type": "text/html" } });
+        },
+      },
+    },
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(calls, ["/work/"]);
+  assert.equal(await response.text(), html);
+});
+
 test("falls back to index.html for an unknown app route", async () => {
   const calls = [];
   const response = await worker.fetch(

@@ -118,6 +118,42 @@
 .page[data-light="night"] :is(.nav, .socials, .weather-key, .level) {
   text-shadow: 0 2px 3px #261447;
 }
+.foot .socials {
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 0;
+  font-family: var(--font-ui);
+  font-variation-settings: "wdth" 125;
+}
+.foot .socials a {
+  white-space: nowrap;
+}
+@media (max-width: 1024px) {
+  .page .foot {
+    flex-wrap: wrap;
+    justify-content: space-around;
+    gap: 2px 12px;
+  }
+  .foot .socials {
+    column-gap: clamp(8px, 3vw, 18px);
+    font-size: clamp(12px, 3.5vw, 15px);
+  }
+}
+@media (min-width: 380px) and (max-width: 520px) {
+  .foot .level {
+    width: 80px;
+    flex-wrap: wrap;
+    justify-content: center;
+    line-height: 1.05;
+  }
+  .foot .level span {
+    margin: 0;
+  }
+  .foot .socials {
+    font-size: 12px;
+    column-gap: 8px;
+  }
+}
 .page[data-light="night"] .orbit-title span {
   text-shadow: 0 0 0.18em #ffab8077;
 }

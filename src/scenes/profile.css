@@ -75,10 +75,19 @@
     translate var(--quick),
     filter var(--quick);
 }
-.story a.story-projects {
-  width: fit-content;
+.story-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--space-4);
   margin-top: var(--space-4);
   font-size: clamp(14px, 1.06vw, 20px);
+}
+.story-actions button {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.about-summary {
+  display: none;
 }
 .story :is(a, button):hover {
   filter: brightness(1.07);
@@ -366,8 +375,8 @@
   }
   .about[data-light="night"] .story::before {
     inset: -5% 0;
-    background: #15163488;
-    filter: blur(24px);
+    background: #15163499;
+    box-shadow: 0 0 24px 16px #15163499;
   }
 }
 .resume .story h1 {
@@ -688,10 +697,6 @@ dialog.resume-viewer-dialog {
     font-size: clamp(16px, 3.95vw, 19px);
     margin-inline: auto;
   }
-  .story a.story-projects {
-    margin-inline: auto;
-  }
-  .photo-browser,
   .disk-stack {
     grid-row: 1;
   }
@@ -705,8 +710,25 @@ dialog.resume-viewer-dialog {
     padding: 0 0 12px;
   }
   .about .story {
+    display: grid;
+    grid-area: 1 / 1 / 5;
+    grid-template-rows: subgrid;
+    align-self: stretch;
     width: 100%;
     max-width: 36rem;
+  }
+  .about-summary {
+    display: block;
+    font-size: clamp(13px, 3.4vw, 16px);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .about .photo-browser {
+    grid-area: 2 / 1;
+    z-index: 1;
+  }
+  .about .biography {
+    grid-row: 3;
   }
   .about .story .label {
     font-size: 11px;
@@ -718,8 +740,10 @@ dialog.resume-viewer-dialog {
   .about .story h2 {
     margin-bottom: 2px;
   }
-  .about .story-projects {
-    margin-top: 8px;
+  .story-actions {
+    grid-row: 4;
+    justify-content: center;
+    margin-top: 0;
   }
   .resume .profile-stage {
     grid-template-columns: 100%;
@@ -747,6 +771,11 @@ dialog.resume-viewer-dialog {
   }
   .profile-actions {
     font-size: clamp(12px, 3.48vw, 18px);
+  }
+}
+@media (max-width: 374px) {
+  .about-summary {
+    font-variation-settings: "wdth" 88;
   }
 }
 @media print {

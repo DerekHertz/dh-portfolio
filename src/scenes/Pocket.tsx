@@ -55,7 +55,8 @@ export function Pocket({
       <section className="hero">
         <div className="intro">
           <p className="label">
-            <PawPrint weight="fill" /> Software Engineer
+            <PawPrint weight="fill" /> Software Engineer{" "}
+            <span className="location">Berkeley, CA · Bay Area</span>
           </p>
           <h1 className="signature">
             <img
@@ -68,12 +69,8 @@ export function Pocket({
             />
           </h1>
           <p className="tagline">
-            Systems engineering for AI workflows, paired with real product
-            craft.
-          </p>
-          <p className="subtagline">
-            Building reliable developer automation and shipping full-stack
-            software
+            I build AI and full-stack products, with a systems engineer’s eye
+            for what can break.
           </p>
           <JellyButton
             aria-label="Open projects"

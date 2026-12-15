@@ -134,10 +134,6 @@ export const cardStock = (
         "diag",
       )}
       {gradient(
-        "title",
-        "f9ffff:0 ffffff:.19 fff0d1:.33 e0ecff:.44 8692b0:.485 454467:.51 8ba6d5:.57 ffffff:.76 fcf2dc:.87 b2a3bc:1",
-      )}
-      {gradient(
         "foilEdge",
         "9ed7ee fffdf9 ff84c7 fff8ce 919dda fdffac cffafe fbb5cd 90d9ff ffffe6",
         "horizontal",
@@ -343,64 +339,19 @@ export const cardStock = (
 
 // Title rows are measured in the 529 × 816 artboard. The orbit has a separate band below them.
 const designs = {
-  RewindRumble: {
-    finish: "rewind",
-    split: 6,
-    widths: [277, 344],
-    sizes: [50, 48],
-  },
-  "after-class": {
-    finish: "study",
-    split: 5,
-    widths: [233, 286],
-    sizes: [50, 48],
-  },
-  UnderWraps: {
-    finish: "gifts",
-    split: 5,
-    widths: [267, 308],
-    sizes: [50, 48],
-  },
-  "gios-file-transfer": {
-    finish: "GIOS",
-    split: 13,
-    widths: [282, 341],
-    sizes: [42, 48],
-  },
-  "gios-proxy-cache": { finish: "GIOS", split: 0, widths: [365], sizes: [62] },
-  "gios-grpc-dfs": {
-    finish: "GIOS",
-    split: 16,
-    widths: [282, 327],
-    sizes: [38, 48],
-  },
-  "aos-vcpu-memory": {
-    finish: "AOS",
-    split: 14,
-    widths: [282, 389],
-    sizes: [40, 34],
-  },
-  "aos-barriers": {
-    finish: "AOS",
-    split: 7,
-    widths: [271, 383],
-    sizes: [50, 45],
-  },
-  "aos-async-grpc": {
-    finish: "AOS",
-    split: 5,
-    widths: [246, 344],
-    sizes: [50, 48],
-  },
-  "aos-mapreduce": { finish: "AOS", split: 0, widths: [374], sizes: [65] },
+  RewindRumble: { finish: "rewind", sizes: [50, 50] },
+  "after-class": { finish: "study", sizes: [50, 50] },
+  UnderWraps: { finish: "gifts", sizes: [50, 50] },
+  "gios-file-transfer": { finish: "GIOS", sizes: [48, 49] },
+  "gios-proxy-cache": { finish: "GIOS", sizes: [50, 50] },
+  "gios-grpc-dfs": { finish: "GIOS", sizes: [48, 48] },
+  "aos-vcpu-memory": { finish: "AOS", sizes: [31, 48] },
+  "aos-barriers": { finish: "AOS", sizes: [50, 48] },
+  "aos-async-grpc": { finish: "AOS", sizes: [48, 48] },
+  "aos-mapreduce": { finish: "AOS", sizes: [50] },
 } as const satisfies Record<
   ProjectCard["id"],
-  {
-    finish: keyof typeof finishes;
-    split: number;
-    widths: readonly number[];
-    sizes: readonly number[];
-  }
+  { finish: keyof typeof finishes; sizes: readonly number[] }
 >;
 export const CardFrame = memo(function CardFrame({
   id,
@@ -473,10 +424,8 @@ export const CardFront = memo(function CardFront({
   card: ProjectCard;
   serial: string;
 }) {
-  const { finish, split, widths, sizes } = designs[card.id];
-  const rows = split
-    ? [card.name.slice(0, split), card.name.slice(split + 1)]
-    : [card.name];
+  const { finish, sizes } = designs[card.id];
+  const single = card.artLines.length === 1;
   const mark = marks[finish];
   return (
     <CardFrame id={card.id}>
@@ -485,39 +434,37 @@ export const CardFront = memo(function CardFront({
         <path d={mark} stroke="#ffdd73" strokeWidth="3.6" />
       </g>
       <rect
-        x="394"
-        y="57"
-        width="87"
-        height="27"
+        x="366"
+        y="55"
+        width="115"
+        height="32"
         rx="9"
         fill="#140c2dcb"
         stroke="#fff9"
       />
       <text
         className="card-number"
-        x="437"
-        y="76"
-        fontSize="16"
+        x="423.5"
+        y="78"
+        fontSize="20"
         textAnchor="middle"
         fill="#fffaf2"
       >
-        {serial}
+        {card.kind === "coursework" ? card.course : serial}
       </text>
       <g
         className="card-lettering"
         textAnchor="middle"
-        stroke="#fff8e4"
-        strokeWidth="1.4"
-        fill="url(#card-title)"
+        stroke="#1b102d"
+        strokeWidth="3"
+        fill="#fffaf2"
         paintOrder="stroke"
       >
-        {rows.map((line, i) => (
+        {card.artLines.map((line, i) => (
           <text
             key={i}
-            transform={`translate(${split && !i ? 232 : 260} ${split ? (i ? 151 : 100) : 140}) skewX(-14)`}
+            transform={`translate(${single || i ? 260 : 224} ${single ? 148 : i ? 151 : 99}) skewX(-11)`}
             fontSize={sizes[i]}
-            textLength={widths[i]}
-            lengthAdjust="spacingAndGlyphs"
           >
             {line}
           </text>

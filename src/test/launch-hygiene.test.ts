@@ -70,7 +70,7 @@ it("ships the two-color vector mark and a metadata-free PNG", async () => {
   ]);
 });
 
-it("advertises only the root URL to crawlers", () => {
+it("advertises the desk and static Work Index to crawlers", () => {
   expect(read("public/robots.txt").trim().split(/\r?\n/)).toEqual([
     "User-agent: *",
     "Allow: /",
@@ -87,7 +87,7 @@ it("advertises only the root URL to crawlers", () => {
     [...map.querySelectorAll("urlset > url > loc")].map(
       (item) => item.textContent,
     ),
-  ).toEqual([site]);
+  ).toEqual([site, site + "work/"]);
 });
 
 it("serves the résumé inline with revalidation and no sniffing", () => {
@@ -205,6 +205,8 @@ it("exports the index without history or private files and rejects a staged leak
     const guide = "design/making-project-cards.md";
     expect(read(join(out, guide))).toContain("./member-list-390.png");
     for (const file of [
+      "scripts/generate-work-index.mjs",
+      "src/test/work-index.test.ts",
       "migrations/0001_visitors_log.sql",
       "wrangler.example.jsonc",
     ])

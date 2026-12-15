@@ -6,7 +6,7 @@ import {
   Copy,
   EnvelopeSimple,
 } from "@phosphor-icons/react";
-import { linkedin } from "../content";
+import { email, linkedin } from "../content";
 import { useSound } from "../system/sound";
 import { DeskTitle } from "./Desk";
 import { editDraft } from "./editDraft";
@@ -67,6 +67,14 @@ export function Contact() {
   const body = encodeURIComponent(
     message.replace(/\r?\n/g, "\r\n").replace(/[\uD800-\uDFFF]/gu, "\uFFFD"),
   );
+  async function copyEmail() {
+    try {
+      await navigator.clipboard.writeText(email);
+      setStatus("Email address copied.");
+    } catch {
+      setStatus("Select and copy the address manually.");
+    }
+  }
   async function copy() {
     try {
       await navigator.clipboard.writeText(message);
@@ -83,6 +91,15 @@ export function Contact() {
     <section className="hero">
       <div className="intro">
         <DeskTitle label="Contact" name="Say hello" />
+        <div className="direct-links">
+          <a href={"mailto:" + email}>{email}</a>
+          <button aria-label="Copy email address" onClick={copyEmail}>
+            <Copy weight="bold" /> Copy email
+          </button>
+          <a href={linkedin} target="_blank" rel="noreferrer">
+            LinkedIn <ArrowUpRight weight="bold" />
+          </a>
+        </div>
         <p className="tagline">
           Write a note, then open your email app or copy it to LinkedIn.
         </p>

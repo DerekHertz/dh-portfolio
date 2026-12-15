@@ -5,7 +5,7 @@ const buildNotes = [
   {
     title: "Architecture & Craft",
     bullets: [
-      "Layered 2.5D renders, WebGL2 window light, and damped-spring physics keep translucent plastic and plush embroidery crisp without heavy 3D downloads or mobile GPU cost.",
+      "I kept the translucent shells and embroidered charms in separate image layers so the window light can move without washing out the stitching.",
       "All five routes pan across one desk backed by the Pocket design guide (shared tokens, 44 px targets, reduced-motion overrides), and live Berkeley weather degrades cleanly to CSS skies if the GPU context or forecast fails.",
     ],
   },
@@ -19,8 +19,8 @@ const buildNotes = [
   {
     title: "Verification Design",
     bullets: [
-      "Because agents write and maintain the tests, checks target real user invariants on GPU-rendered pages (layout stability across card flips and phone slides, weather clipped to window panes, contrast and focus return across phone and desktop widths) rather than fragile internals.",
-      "High-risk logic (like Contact's Unicode/emoji editor) is checked against an independent oracle with a mutation step that breaks edge cases on purpose so weak tests fail loudly, paired with a staleness check that rejects silently skipped or dead tests and an offline résumé check that confirms personal details stay stripped.",
+      "I measure layout in a GPU browser throughout card flips and phone slides at phone and desktop widths. For Contact’s editor, I compare edits against an independent oracle and run a mutation check that fails if a broken edit slips through.",
+      "Browser checks also catch rain outside the window panes and dialogs that lose keyboard focus. An offline check keeps private details out of the résumé.",
     ],
   },
 ];
@@ -32,8 +32,9 @@ export function CatPcb({ close }: { close: () => void }) {
         <p className="label">How DH-2001 is built</p>
         <div className="hood-callout">
           <p>
-            DH-2001 is a portfolio you explore through the early-2000s gadgets
-            on a single desk.
+            I wanted the desk to feel tactile. Layered 2.5D renders, WebGL2
+            window light, and spring physics let you play with the gadgets
+            without downloading a full 3D scene.
           </p>
         </div>
         {buildNotes.map(({ title, bullets }) => (

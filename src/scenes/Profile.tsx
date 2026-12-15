@@ -12,6 +12,7 @@ import { month, projectId } from "../data/resume";
 import { cats, linkedin, projects } from "../content";
 import { useSound } from "../system/sound";
 import { JellyButton, WindowPanel } from "../system/ui";
+import { CatPcb } from "./CatPcb";
 import { VisitorsLog } from "./VisitorsLog";
 import "./profile.css";
 
@@ -53,6 +54,7 @@ function Frame({ kind, alt, src }: Photo) {
 }
 
 export function About() {
+  const [hoodOpen, setHoodOpen] = useState(false);
   const [indexOpen, setIndexOpen] = useState(false);
   const grid = useRef<HTMLButtonElement>(null);
   const [index, setIndex] = useState(0);
@@ -74,11 +76,17 @@ export function About() {
   return (
     <section className="profile-stage" aria-label="About">
       <div className="story">
-        <p className="label">
-          <Camera weight="fill" />
-          Camera roll / {current} · {total}
-        </p>
-        <h1>Hi, I’m Derek.</h1>
+        <div className="story-intro">
+          <p className="label">
+            <Camera weight="fill" />
+            Camera roll / {current} · {total}
+          </p>
+          <h1>Hi, I’m Derek.</h1>
+          <p className="about-summary">
+            Production software for biotech scientists → AI products and
+            systems work → Georgia Tech OMSCS.
+          </p>
+        </div>
 
         <div className="biography">
           <h2>Work</h2>
@@ -115,9 +123,14 @@ export function About() {
           </p>
         </div>
 
-        <a href="#projects" className="story-projects">
-          See my projects <ArrowUpRight weight="bold" />
-        </a>
+        <div className="story-actions">
+          <a href="#projects" className="story-projects">
+            See my projects <ArrowUpRight weight="bold" />
+          </a>
+          <button aria-haspopup="dialog" onClick={() => setHoodOpen(true)}>
+            Under the Hood
+          </button>
+        </div>
       </div>
       <div className="photo-browser">
         <div className="roll-camera">
@@ -195,6 +208,7 @@ export function About() {
         </div>
       </div>
       <VisitorsLog />
+      {hoodOpen && <CatPcb close={() => setHoodOpen(false)} />}
     </section>
   );
 }

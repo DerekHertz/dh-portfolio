@@ -12,7 +12,7 @@ import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
 import sharp from "sharp";
 import { App } from "../App";
-import { github, projectDeck } from "../content";
+import { email, github, projectDeck } from "../content";
 import { SpecSheet } from "../scenes/SpecSheet";
 import { readFileSync } from "node:fs";
 
@@ -98,6 +98,22 @@ it.each([
   },
 );
 
+it("publishes the portfolio contact address", () => {
+  expect(email).toBe("hello@derekhertzell.dev");
+});
+
+it("keeps coursework evidence private and links only to public course pages", () => {
+  for (const card of projectDeck) {
+    if (card.kind !== "coursework") continue;
+    expect(card.evidenceNote).toBe(
+      "Coursework repository kept private per Georgia Tech OMSCS Honor Code.",
+    );
+    expect(card.stack).toBe(card.course + " · " + card.courseGroup);
+    expect(JSON.stringify(card)).not.toMatch(/github|[a-z]:\\\\|```/i);
+    expect(card.page).toMatch(/^https:\/\/omscs\.gatech\.edu\/cs-62[01]0-/);
+  }
+});
+
 const products = projectDeck.filter((card) => card.kind === "product");
 
 it.each(products)(
@@ -110,7 +126,13 @@ it.each(products)(
       this.open = false;
     };
     render(createElement(SpecSheet, { project, close: vi.fn() }));
-    const destination = screen.getByRole("link").getAttribute("href");
+    const destination = screen
+      .getByRole("link", { name: project.linkLabel })
+      .getAttribute("href");
+    if (project.repo === "after-class")
+      expect(
+        screen.getByRole("link", { name: "Public walkthrough" }),
+      ).toHaveAttribute("href", github + "/after-class#how-it-works");
     expect(destination).not.toBe(github + "/" + project.repo);
     const destinations: Record<string, string> = {
       RewindRumble: "https://github.com/DerekHertz/RewindRumble#demo",
@@ -120,7 +142,16 @@ it.each(products)(
     if (project.repo in destinations)
       expect(destination).toBe(destinations[project.repo]);
     fireEvent.click(screen.getByRole("tab", { name: "Inspect Proof" }));
-    expect(screen.getByRole("link")).toHaveAttribute(
+    const [name, path] = {
+      RewindRumble: ["PR #176", "pull/176"],
+      "after-class": ["Issue #95", "issues/95"],
+      UnderWraps: ["PR #36", "pull/36"],
+    }[project.repo];
+    expect(screen.getByRole("link", { name })).toHaveAttribute(
+      "href",
+      github + "/" + project.repo + "/" + path,
+    );
+    expect(screen.getByRole("link", { name: project.repo })).toHaveAttribute(
       "href",
       github + "/" + project.repo,
     );

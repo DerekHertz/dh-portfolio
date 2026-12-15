@@ -32,6 +32,7 @@ export function DeskFooter({
       </div>
       <WeatherKey lighting={lighting} />
       <div className="socials">
+        <a href="/work/">Work Index</a>
         <a href={github}>
           GitHub <ArrowUpRight weight="bold" />
         </a>

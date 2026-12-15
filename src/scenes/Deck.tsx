@@ -6,13 +6,22 @@ import {
   CaretRight,
   ClipboardText,
 } from "@phosphor-icons/react";
-import { projectDeck as cards, github } from "../content";
+import { projectDeck, github } from "../content";
 import { JellyButton } from "../system/ui";
 import { useSound } from "../system/sound";
 import { DeskTitle } from "./Desk";
 import { CardFrame, CardFront, cardStock } from "./CardFront";
 import { SpecSheet } from "./SpecSheet";
 import "./deck.css";
+
+const independentCards = projectDeck.filter((card) => card.kind === "product");
+const courseworkCards = projectDeck.filter(
+  (card) => card.kind === "coursework",
+);
+const collections = [
+  { name: "Independent Projects", cards: independentCards },
+  { name: "OMSCS Coursework", cards: courseworkCards },
+];
 
 const captureSizes = {
   RewindRumble: { width: 1280, height: 720 },
@@ -29,6 +38,8 @@ export function Deck() {
     setInspecting(true);
     play(640);
   }
+  const [collection, setCollection] = useState(0);
+  const { cards } = collections[collection];
   const [{ selected, flipped }, setCard] = useState({
     selected: 0,
     flipped: false,
@@ -38,6 +49,10 @@ export function Deck() {
   const { play } = useSound();
   const touch = useRef<number | null>(null);
   const project = cards[selected];
+  const label =
+    project.kind === "coursework"
+      ? `${project.course} · ${project.courseGroup}`
+      : "Independent";
   const [prepared, prepare] = useState(false);
   const [outgoing, setOutgoing] = useState<number | null>(null);
   const outgoingTurn = useRef<HTMLDivElement>(null);
@@ -65,6 +80,14 @@ export function Deck() {
   function leaveCard() {
     if (flipped) setOutgoing(selected);
     prepare(false);
+  }
+  function switchCollection(next: number) {
+    if (next === collection) return;
+    setCollection(next);
+    setCard({ selected: 0, flipped: false });
+    prepare(false);
+    setOutgoing(null);
+    touch.current = null;
   }
   useLayoutEffect(() => {
     if (focusCard.current) activeButton.current?.focus({ preventScroll: true });
@@ -101,17 +124,70 @@ export function Deck() {
         }}
       >
         <div className="intro">
-          <div aria-live="polite" aria-atomic="true">
+          <div
+            className="project-tabs"
+            role="tablist"
+            aria-label="Project collections"
+          >
+            {collections.map(({ name }, index) => (
+              <button
+                key={name}
+                role="tab"
+                id={`collection-${index}`}
+                aria-selected={index === collection}
+                aria-controls="project-panel"
+                tabIndex={index === collection ? 0 : -1}
+                onClick={() => switchCollection(index)}
+                onKeyDown={(event) => {
+                  if (
+                    !["ArrowLeft", "ArrowRight", "Home", "End"].includes(
+                      event.key,
+                    )
+                  )
+                    return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  const next =
+                    event.key === "Home"
+                      ? 0
+                      : event.key === "End"
+                        ? 1
+                        : 1 - index;
+                  switchCollection(next);
+                  document.getElementById(`collection-${next}`)?.focus();
+                }}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          <div
+            role="tabpanel"
+            id="project-panel"
+            aria-labelledby={`collection-${collection}`}
+            aria-live="polite"
+            aria-atomic="true"
+          >
             <div className="project-heading">
               <DeskTitle
-                label={`Projects  ${String(selected + 1).padStart(2, "0")} / ${String(cards.length).padStart(2, "0")}`}
+                label={`${label}  ${String(selected + 1).padStart(2, "0")} / ${String(cards.length).padStart(2, "0")}`}
                 name={project.name}
               />
+              <a className="work-index-link" href="/work/">
+                Work Index
+              </a>
             </div>
             <p className="tagline">
-              {cards.map((card, i) => (
-                <span key={card.id} aria-hidden={i !== selected}>
-                  {"pitch" in card ? card.pitch : card.stack}
+              {projectDeck.map((card) => (
+                <span key={card.id} aria-hidden={card.id !== project.id}>
+                  {card.pitch}
+                </span>
+              ))}
+            </p>
+            <p className="front-hook">
+              {projectDeck.map((card) => (
+                <span key={card.id} aria-hidden={card.id !== project.id}>
+                  {card.hook}
                 </span>
               ))}
             </p>
@@ -238,13 +314,7 @@ export function Deck() {
                                 draggable={false}
                               />
                             )}
-                            <p>
-                              {!course
-                                ? card.summary
-                                : card.courseGroup === "GIOS"
-                                  ? card.problemTask
-                                  : card.pitch}
-                            </p>
+                            <p>{card.pitch}</p>
                             <a
                               href={card.page}
                               target="_blank"

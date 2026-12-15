@@ -5,11 +5,11 @@ import { expect, it } from "vitest";
 
 const oldCovers = {
   RewindRumble:
-    "8c3e86ffc57d3b4c74b425ac17d2a421f37fc2b4f28c8dcff8f35f423947cb12",
+    "99aa486e12694f11a76865dc4dcdc92321ebb271a1d7e8aabd63767f6dfe968c",
   "after-class":
-    "b8e655ec6eef396c59fadce531b51c57ae81ed14c00af36b2d54529c089002bb",
+    "7c16d65ab7c65f16b80b0ee44c80bf3180d5a65e4fc66ee90c6364b911427ebe",
   UnderWraps:
-    "1aba076c1fb5f1dd74750dd90cb8c0b71da5811516e583ca6777233da21bd7a2",
+    "a724f6a36214a6eb6c9527c5418cfc0144524c2be613a14b7b4740cce8275d75",
 };
 
 it.each(Object.entries(oldCovers))(
@@ -19,6 +19,7 @@ it.each(Object.entries(oldCovers))(
     expect(bytes.toString("latin1", 0, 4)).toBe("RIFF");
     expect(bytes.readUInt32LE(4) + 8).toBe(bytes.length);
     expect(bytes.toString("latin1", 8, 12)).toBe("WEBP");
+    expect(bytes.toString("latin1", 12, 16)).toBe("VP8L");
     let offset = 12;
     while (offset < bytes.length) {
       const chunk = bytes.toString("latin1", offset, offset + 4);

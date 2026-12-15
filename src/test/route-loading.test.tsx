@@ -11,7 +11,6 @@ import {
 } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { App } from "../App";
-import { projectDeck } from "../content";
 import { Deck } from "../scenes/Deck";
 import { Contact } from "../scenes/Contact";
 import {
@@ -129,33 +128,43 @@ it.each([
   expect(started).toEqual([]);
 });
 
-it("keeps only the five visible illustrations and resolves every stock reference through wraparound", () => {
-  const { container } = render(<Deck />);
-  const seen = new Set<string>();
-  for (const direction of ["Next", "Previous"]) {
-    const step = screen.getByRole("button", { name: direction + " project" });
-    for (let i = 0; i < projectDeck.length; i++) {
-      const fronts = container.querySelectorAll(".card-front > svg");
-      expect(fronts).toHaveLength(5);
-      expect(container.querySelectorAll("#card-shell")).toHaveLength(1);
-      expect(container.querySelectorAll(".tagline span")).toHaveLength(10);
-      for (const front of fronts) {
-        expect(front.closest("[hidden]")).toBeNull();
-        expect(front.querySelector(".card-scene path")).toBeTruthy();
-        for (const use of front.querySelectorAll("use")) {
-          expect(
-            container.querySelector(use.getAttribute("href")!),
-          ).toBeTruthy();
+it.each([
+  ["Independent Projects", 3, 3],
+  ["OMSCS Coursework", 7, 5],
+] as const)(
+  "keeps only visible %s illustrations and resolves stock through wraparound",
+  (name, count, visible) => {
+    const { container } = render(<Deck />);
+    fireEvent.click(screen.getByRole("tab", { name }));
+    const seen = new Set<string>();
+    for (const direction of ["Next", "Previous"]) {
+      const step = screen.getByRole("button", { name: direction + " project" });
+      for (let i = 0; i < count; i++) {
+        const fronts = container.querySelectorAll(".card-front > svg");
+        expect(fronts).toHaveLength(visible);
+        expect(container.querySelectorAll("#card-shell")).toHaveLength(1);
+        expect(container.querySelectorAll(".tagline span")).toHaveLength(10);
+        expect(container.querySelectorAll(".front-hook span")).toHaveLength(10);
+        for (const front of fronts) {
+          expect(front.closest("[hidden]")).toBeNull();
+          expect(front.querySelector(".card-scene path")).toBeTruthy();
+          for (const use of front.querySelectorAll("use")) {
+            expect(
+              container.querySelector(use.getAttribute("href")!),
+            ).toBeTruthy();
+          }
         }
+        seen.add(
+          container
+            .querySelector('[data-offset="0"]')!
+            .getAttribute("data-project")!,
+        );
+        fireEvent.click(step);
       }
-      seen.add(
-        container.querySelector('[data-offset="0"] .card-number')!.textContent!,
-      );
-      fireEvent.click(step);
     }
-  }
-  expect(seen.size).toBe(10);
-});
+    expect(seen.size).toBe(count);
+  },
+);
 
 it("mounts only the flipped capture immediately and restores spec sheet focus", () => {
   HTMLDialogElement.prototype.showModal = function () {

@@ -2,9 +2,9 @@
 
 ## Register the project
 
-Add the project to [the deck data](../src/content.ts). Keep the three featured products first, followed by GIOS and AOS. Use a stable ID for the illustration. [Deck](../src/scenes/Deck.tsx) derives the serial from the position in the full deck before hiding distant cards. The current run is DH-001 through DH-010.
+Add the project to [the deck data](../src/content.ts). Keep the three featured products first, followed by GIOS and AOS. Use a stable ID for the illustration. [Deck](../src/scenes/Deck.tsx) derives the serial from the position in the full deck before hiding distant cards. Product badges show DH-001 through DH-003. Course badges show CS 6200 or CS 6210.
 
-Keep `stack` for the technology or course. Give the wave strip exactly two short, uppercase labels that describe a behavior or a measured result. For example, the Rewind Rumble entry in `productNotes` includes these fields.
+Keep `stack` for the technology or course. Give the wave strip exactly two short, uppercase labels that describe a behavior or a measured result. For example, the Rewind Rumble entry in `projects` includes these fields.
 
 ```ts
 tags: ["RUST PHYSICS", "LOCAL WI-FI"] as const,
@@ -14,17 +14,19 @@ capture: {
 },
 ```
 
-Keep the product destination in `page` and the GitHub repository in `repo`. Use a short summary for the back and follow the [editorial guide](../docs/interactive-scene-engineering-design.md) for the Spec Sheet. Keep it under 150 words.
+Keep the product destination in `page` and the GitHub repository in `repo`. Add a `walkthrough` when the demo requires an invitation. Link each regression to its public issue or PR in `spec.proof`.
 
-For a deck-only addition, append to `projectDeck` and leave the featured list alone. Course cards link only to the public course overview. Use `problemTask` for GIOS and `pitch` for AOS. Keep course backs free of captures, source code, assignment solutions and private links.
+Use a short `name` for the deck and `fullTitle` for the dialog. The front and back share a `pitch`. Add a `hook` that gives readers a reason to open the sheet. Keep the sheet under 150 words across `spec.problem`, `decision`, `checked` and `tradeoff`. Scope measurements to the cases tested.
+
+For a deck-only addition, append to `projectDeck` and leave the featured list alone. Course cards link only to the public course overview. Spread `gios` or `aos` to include the course number, group and private evidence note. Keep coursework free of captures, source code, assignment solutions and private links.
 
 ## Draw the front
 
 1. Add an illustration in [cardScenes.tsx](../src/scenes/cardScenes.tsx) and register it in `illustrations` under the project ID. Draw in the 445 × 492 window. Keep important shapes away from the rounded corners and the wave at the bottom. Use conceptual diagrams for coursework.
-2. Add the ID to `designs` in [CardFront.tsx](../src/scenes/CardFront.tsx). Select the finish, set `split` to the space where the title breaks (zero for a single line), and specify the width and font size of each row in SVG units. The lettering comes from the project name.
-3. Reuse the 529 × 816 acrylic lip, seeded prism pattern, chrome type, orbit and wave strip. Leave space below the lower title row for its shadow and the orbit. Keep the serial and both tags readable on the smallest card. Use [deck.css](../src/scenes/deck.css) for pointer reflections and reduced motion.
+2. Add the ID to `designs` in [CardFront.tsx](../src/scenes/CardFront.tsx). Select the finish and set one font size per `artLines` row. Write one or two complete lines in the deck data. Keep the solid ivory lettering and dark outline clear of the mark and badge at natural glyph widths.
+3. Reuse the 529 × 816 acrylic lip, seeded prism pattern, orbit and wave strip. Leave space below the lower title row for its shadow and the orbit. Keep the serial and both tags readable on the smallest card. Use [deck.css](../src/scenes/deck.css) for pointer reflections and reduced motion.
 
-Keep the existing top-level WebP plates in `public/art/` for the Home fan and direct design catalog. The Projects fronts use native SVG at every pixel density.
+When product fronts change, render the SVGs with their fonts loaded and regenerate the Home and catalog plates in `public/art/` as metadata-free 529 × 816 lossless WebPs with transparent corners. The Projects fronts use native SVG at every pixel density.
 
 ## Fit the reverse
 

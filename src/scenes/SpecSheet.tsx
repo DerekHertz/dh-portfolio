@@ -4,29 +4,12 @@ import { github, type ProjectCard } from "../content";
 import { WindowPanel } from "../system/ui";
 import "./spec-sheet.css";
 
-function sections(project: ProjectCard) {
-  if (project.kind === "product")
-    return [
-      ["Problem", project.problem],
-      ["Approach", project.approach],
-      ["Trade-off", project.tradeoff],
-      ["How it was built · " + project.stack, project.spec.built],
-      ["What broke / caught", project.spec.caught],
-      ["What's next", project.spec.next],
-    ];
-  if (project.courseGroup === "GIOS")
-    return [
-      ["Problem & task", project.problemTask],
-      ["Tradeoff", project.tradeoff],
-      ["What I learned", project.learned],
-    ];
-  return [
-    ["Pitch", project.pitch],
-    ["Systems idea", project.systemsIdea],
-    ["What I built", project.whatIBuilt],
-    ["Tradeoff", project.tradeoff],
-  ];
-}
+const sections = [
+  ["What it is", "overview"],
+  ["Approach", "approach"],
+  ["Trade-offs", "tradeoffs"],
+  ["Verification", "verified"],
+] as const;
 
 export function SpecSheet({
   project,
@@ -36,10 +19,12 @@ export function SpecSheet({
   close: () => void;
 }) {
   const [tab, setTab] = useState(0);
-  const spec = project.kind === "product" ? project.spec : null;
-  const tabs = spec ? ["90-Second Spec", "Inspect Proof"] : ["90-Second Spec"];
+  const productSpec = project.kind === "product" ? project.spec : null;
+  const tabs = productSpec
+    ? ["90-Second Spec", "Inspect Proof"]
+    : ["90-Second Spec"];
   return (
-    <WindowPanel title={project.name} close={close}>
+    <WindowPanel title={project.fullTitle} close={close}>
       <div className="spec-sheet">
         <div role="tablist" aria-label="Hardware Spec Sheet">
           {tabs.map((label, index) => (
@@ -53,7 +38,7 @@ export function SpecSheet({
               onClick={() => setTab(index)}
               onKeyDown={(event) => {
                 if (
-                  !spec ||
+                  !productSpec ||
                   !["ArrowLeft", "ArrowRight", "Home", "End"].includes(
                     event.key,
                   )
@@ -79,28 +64,43 @@ export function SpecSheet({
         >
           {tab === 0 || project.kind === "coursework" ? (
             <>
-              {spec && <p className="spec-outcome">{spec.outcome}</p>}
               <div className="spec-links">
                 <a href={project.page} target="_blank" rel="noreferrer">
                   {project.linkLabel} <ArrowUpRight weight="bold" />
                 </a>
-                <strong>{spec?.headline ?? project.stack}</strong>
+                {"walkthrough" in project && (
+                  <a
+                    href={project.walkthrough.href}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {project.walkthrough.label} <ArrowUpRight weight="bold" />
+                  </a>
+                )}
+                <strong>{productSpec?.headline ?? project.stack}</strong>
               </div>
-              {spec && <p>{spec.metric}</p>}
-              {sections(project).map(([label, copy]) => (
+              {sections.map(([label, field]) => (
                 <section key={label}>
                   <h3>{label}</h3>
-                  <p>{copy}</p>
+                  <p>{project.spec[field]}</p>
                 </section>
               ))}
+              {project.kind === "coursework" && (
+                <p className="evidence-note">{project.evidenceNote}</p>
+              )}
             </>
           ) : (
             <>
               <p className="spec-outcome">Off-happy-path proof</p>
-              {project.spec.proof.map(({ label, receipt }) => (
-                <section key={label}>
-                  <h3>{label}</h3>
-                  <p>{receipt}</p>
+              {project.spec.proof.map((proof) => (
+                <section key={proof.label}>
+                  <h3>{proof.label}</h3>
+                  <p>{proof.receipt}</p>
+                  {"href" in proof && (
+                    <a href={proof.href} target="_blank" rel="noreferrer">
+                      {proof.linkText} <ArrowUpRight weight="bold" />
+                    </a>
+                  )}
                 </section>
               ))}
               <a

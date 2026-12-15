@@ -52,11 +52,15 @@ it("names the Home heading through the chrome wordmark", () => {
   const wordmark = within(heading).getByRole("img", { name: "Derek Hertzell" });
   expect(wordmark).toHaveAttribute("src", "/art/wordmark-chrome.webp");
   expect(wordmark).toHaveAttribute("draggable", "false");
-  for (const text of [
-    "Systems engineering for AI workflows, paired with real product craft.",
-    "Building reliable developer automation and shipping full-stack software",
-  ])
-    expect(screen.getByText(text)).toBeVisible();
+  expect(screen.getByText(/Software Engineer/)).toHaveTextContent(
+    "Software Engineer Berkeley, CA · Bay Area",
+  );
+  expect(
+    screen.getByText(
+      "I build AI and full-stack products, with a systems engineer’s eye for what can break.",
+    ),
+  ).toBeVisible();
+  expect(screen.queryByText(/Building reliable developer automation/)).toBeNull();
 });
 
 it("keeps the five public links in order and marks only the current page", async () => {
@@ -338,6 +342,22 @@ it("opens the camera from the desk and cycles through the roll in both direction
   ).toBeVisible();
 });
 
+it("introduces Derek and opens the build notes from About", async () => {
+  const user = visit("about");
+  expect(screen.getByRole("heading", { name: "Hi, I’m Derek." })).toBeVisible();
+  expect(
+    screen.getByText(
+      "Production software for biotech scientists → AI products and systems work → Georgia Tech OMSCS.",
+    ),
+  ).toBeInTheDocument();
+  const trigger = button("Under the Hood");
+  expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
+  await user.click(trigger);
+  const dialog = screen.getByRole("dialog", { name: "Under the Hood" });
+  await user.click(within(dialog).getByRole("button", { name: "Close" }));
+  expect(trigger).toHaveFocus();
+});
+
 it("pairs the Visitors Log with the camera on About", () => {
   visit("about");
   const about = screen.getByRole("region", { name: "About" });
@@ -516,28 +536,27 @@ const forecast = {
 it("opens each hardware spec from the intro and card back and keeps proof navigation inside the sheet", async () => {
   const user = visit("projects");
   for (const [name, metric, proof] of [
-    ["Rewind Rumble", "64 crowd sims · <= 1.5s settle", "crowdPush.test.ts"],
-    ["After Class", "76 TLA+ states · mutant-checked", "check-review-end.sh"],
+    ["Rewind Rumble", "64 simulated avatar cases", "crowdPush.test.ts"],
+    ["After Class", "76 finish-and-save states", "check-review-end.sh"],
     [
       "Under Wraps",
-      "10-way claim race · 4 privacy mutants",
+      "10-way claim race · 4 privacy variants",
       "pnpm test:redaction-mutants",
     ],
   ]) {
     await user.click(button("Hardware Spec Sheet"));
     const sheet = screen.getByRole("dialog", { name });
     expect(within(sheet).getByText(metric)).toBeVisible();
-    expect(sheet).toHaveTextContent("AI-assisted workflow");
-    for (const name of ["Problem", "Approach", "Trade-off"])
+    for (const name of ["What it is", "Approach", "Trade-offs", "Verification"])
       expect(within(sheet).getByRole("heading", { name })).toBeVisible();
     await user.click(screen.getByRole("tab", { name: "Inspect Proof" }));
-    expect(screen.getByRole("tabpanel")).toHaveTextContent(proof);
+    expect(within(sheet).getByRole("tabpanel")).toHaveTextContent(proof);
     await user.keyboard("{ArrowLeft}");
-    expect(screen.getByRole("tabpanel")).toHaveTextContent(metric);
+    expect(within(sheet).getByRole("tabpanel")).toHaveTextContent(metric);
     await user.keyboard("{End}");
-    expect(screen.getByRole("tabpanel")).toHaveTextContent(proof);
+    expect(within(sheet).getByRole("tabpanel")).toHaveTextContent(proof);
     await user.keyboard("{Home}");
-    expect(screen.getByRole("tabpanel")).toHaveTextContent(metric);
+    expect(within(sheet).getByRole("tabpanel")).toHaveTextContent(metric);
     await user.click(button("Close"));
     await user.click(button("Flip card"));
     const reverse = within(
@@ -560,6 +579,9 @@ it("opens the site-wide build notes from the Cat PCB and returns focus on close"
   await user.click(pcb);
   const dialog = screen.getByRole("dialog", { name: "Under the Hood" });
   expect(dialog).toHaveTextContent("How DH-2001 is built");
+  expect(dialog.querySelector(".hood-callout")).toHaveTextContent(
+    /tactile.*layered 2\.5D renders.*WebGL2 window light.*spring physics.*full 3D scene/i,
+  );
   expect(dialog).not.toHaveTextContent(/Placeholder notes|Mochi/i);
   expect(
     within(dialog)
@@ -580,7 +602,7 @@ it("opens the site-wide build notes from the Cat PCB and returns focus on close"
       ),
   ).toEqual([
     [
-      "Layered 2.5D renders, WebGL2 window light, and damped-spring physics keep translucent plastic and plush embroidery crisp without heavy 3D downloads or mobile GPU cost.",
+      "I kept the translucent shells and embroidered charms in separate image layers so the window light can move without washing out the stitching.",
       "All five routes pan across one desk backed by the Pocket design guide (shared tokens, 44 px targets, reduced-motion overrides), and live Berkeley weather degrades cleanly to CSS skies if the GPU context or forecast fails.",
     ],
     [
@@ -588,8 +610,8 @@ it("opens the site-wide build notes from the Cat PCB and returns focus on close"
       "Every commit passes one automated merge gate (exhaustive draft verification, TypeScript, build, component tests, GPU browser motion checks, and a stale-test scan) that issues a commit-bound receipt before merge.",
     ],
     [
-      "Because agents write and maintain the tests, checks target real user invariants on GPU-rendered pages (layout stability across card flips and phone slides, weather clipped to window panes, contrast and focus return across phone and desktop widths) rather than fragile internals.",
-      "High-risk logic (like Contact's Unicode/emoji editor) is checked against an independent oracle with a mutation step that breaks edge cases on purpose so weak tests fail loudly, paired with a staleness check that rejects silently skipped or dead tests and an offline résumé check that confirms personal details stay stripped.",
+      "I measure layout in a GPU browser throughout card flips and phone slides at phone and desktop widths. For Contact’s editor, I compare edits against an independent oracle and run a mutation check that fails if a broken edit slips through.",
+      "Browser checks also catch rain outside the window panes and dialogs that lose keyboard focus. An offline check keeps private details out of the résumé.",
     ],
   ]);
   await user.click(button("Close"));
@@ -655,17 +677,28 @@ it("uses the same weather on the harbor and project desk and restores live weath
 it("cycles ten projects with the approved back, spec and public links for each", async () => {
   const user = visit("projects");
   expect(projectDeck).toHaveLength(10);
-  expect(document.querySelectorAll(".card-front > svg")).toHaveLength(5);
+  const independent = screen.getByRole("tab", {
+    name: "Independent Projects",
+    selected: true,
+  });
+  expect(document.querySelectorAll(".card-front > svg")).toHaveLength(3);
   for (const [i, card] of projectDeck.entries()) {
+    if (i === 3)
+      await user.click(screen.getByRole("tab", { name: "OMSCS Coursework" }));
     const front = button(card.name);
     expect(front).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("heading", { name: card.name })).toBeVisible();
     expect(document.querySelector(".intro .label")).toHaveTextContent(
-      "Projects " + String(i + 1).padStart(2, "0") + " / 10",
+      card.kind === "coursework"
+        ? `${card.course} · ${card.courseGroup} 0${i - 2} / 07`
+        : `Independent 0${i + 1} / 03`,
     );
     expect(
       document.querySelector(".tagline [aria-hidden=false]")?.textContent,
-    ).toBe("pitch" in card ? card.pitch : card.stack);
+    ).toBe(card.pitch);
+    expect(
+      document.querySelector(".front-hook [aria-hidden=false]")?.textContent,
+    ).toBe(card.hook);
     expect(front.querySelector("img")).toBeNull();
     expect(
       [...front.querySelectorAll(".card-lettering text")]
@@ -674,17 +707,24 @@ it("cycles ten projects with the approved back, spec and public links for each",
     ).toBe(card.name);
     await user.click(front);
     const back = screen.getByRole("region", { name: card.name + " details" });
-    expect(back.querySelector("p")?.textContent).toBe(
-      card.kind === "product"
-        ? card.summary
-        : card.courseGroup === "GIOS"
-          ? card.problemTask
-          : card.pitch,
-    );
+    expect(back.querySelector("p")?.textContent).toBe(card.pitch);
     await user.click(
       within(back).getByRole("button", { name: "Hardware Spec Sheet" }),
     );
-    const sheet = screen.getByRole("dialog", { name: card.name });
+    const sheet = screen.getByRole("dialog", { name: card.fullTitle });
+    expect(
+      [...sheet.querySelectorAll("section")].map((section) => [
+        section.querySelector("h3")?.textContent,
+        section.querySelector("p")?.textContent,
+      ]),
+    ).toEqual([
+      ["What it is", card.spec.overview],
+      ["Approach", card.spec.approach],
+      ["Trade-offs", card.spec.tradeoffs],
+      ["Verification", card.spec.verified],
+    ]);
+    expect(card.pitch.length).toBeLessThanOrEqual(95);
+    expect(card.hook.length).toBeLessThanOrEqual(44);
     expect(sheet).not.toHaveTextContent(/placeholder|coming soon/i);
     if (card.kind === "product") {
       expect(
@@ -693,18 +733,8 @@ it("cycles ten projects with the approved back, spec and public links for each",
       expect(
         within(back).getByRole("link", { name: card.linkLabel }),
       ).toHaveAttribute("href", card.page);
-      for (const text of [
-        card.spec.outcome,
-        card.spec.headline,
-        card.spec.metric,
-        card.problem,
-        card.approach,
-        card.tradeoff,
-        card.spec.built,
-        card.spec.caught,
-        card.spec.next,
-      ])
-        expect(within(sheet).getByText(text)).toBeVisible();
+      expect(within(sheet).getByText(card.spec.headline)).toBeVisible();
+      expect(sheet.querySelector(".spec-outcome")).toBeNull();
       await user.click(
         within(sheet).getByRole("tab", { name: "Inspect Proof" }),
       );
@@ -724,32 +754,16 @@ it("cycles ten projects with the approved back, spec and public links for each",
       }
       expect(within(sheet).getByText("90-Second Spec")).toBeVisible();
       expect(within(sheet).getByText(card.stack)).toBeVisible();
-      expect(
-        [...sheet.querySelectorAll("section")].map((section) => [
-          section.querySelector("h3")?.textContent,
-          section.querySelector("p")?.textContent,
-        ]),
-      ).toEqual(
-        card.courseGroup === "GIOS"
-          ? [
-              ["Problem & task", card.problemTask],
-              ["Tradeoff", card.tradeoff],
-              ["What I learned", card.learned],
-            ]
-          : [
-              ["Pitch", card.pitch],
-              ["Systems idea", card.systemsIdea],
-              ["What I built", card.whatIBuilt],
-              ["Tradeoff", card.tradeoff],
-            ],
-      );
+      expect(within(sheet).getByText(card.evidenceNote)).toBeVisible();
     }
     await user.click(button("Close"));
     await user.keyboard("{Escape}{ArrowRight}");
   }
-  expect(button("Rewind Rumble")).toHaveAttribute("aria-pressed", "true");
+  expect(button("TCP File Transfer")).toHaveAttribute("aria-pressed", "true");
   await user.click(button("Previous project"));
   expect(button("MapReduce")).toHaveAttribute("aria-pressed", "true");
+  await user.click(independent);
+  expect(button("Rewind Rumble")).toHaveAttribute("aria-pressed", "true");
   const side = button("After Class");
   expect(side.tabIndex).toBe(-1);
   await user.click(side);
@@ -758,6 +772,35 @@ it("cycles ten projects with the approved back, spec and public links for each",
   expect(side).toHaveFocus();
   expect(side.tabIndex).toBe(0);
   expect(side).toHaveAttribute("aria-pressed", "true");
+});
+
+it("offers direct email and LinkedIn without a draft and handles clipboard denial", async () => {
+  const user = visit("contact");
+  const intro = within(document.querySelector<HTMLElement>(".contact .intro")!);
+  const email = "hello@derekhertzell.dev";
+  expect(intro.getByRole("link", { name: email })).toHaveAttribute(
+    "href",
+    "mailto:" + email,
+  );
+  const linkedin = intro.getByRole("link", { name: "LinkedIn" });
+  expect(linkedin).toHaveAttribute(
+    "href",
+    "https://www.linkedin.com/in/derekhertzell/",
+  );
+  expect(linkedin).toHaveAttribute("target", "_blank");
+  expect(linkedin).toHaveAttribute("rel", "noreferrer");
+  const copy = button("Copy email address");
+  await user.click(copy);
+  expect(await navigator.clipboard.readText()).toBe(email);
+  expect(intro.getByRole("status")).toHaveTextContent("Email address copied.");
+  vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(
+    new Error("denied"),
+  );
+  await user.click(copy);
+  expect(intro.getByRole("status")).toHaveTextContent(
+    /copy the address manually/i,
+  );
+  expect(screen.getByRole("textbox", { name: "Draft a note" })).toHaveValue("");
 });
 
 it("opens the slider from home and lets visitors type, retract and copy a draft", async () => {

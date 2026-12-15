@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { before, after, test } from "node:test";
 import { chromium } from "playwright";
 import { preview } from "vite";
+import { github, linkedin, projectDeck } from "../src/content.ts";
 
 let server, browser;
 before(async () => {
@@ -115,6 +116,8 @@ test("narrow Home puts the intro above the hardware and the notes below", async 
     );
     assert.ok(pile.y + pile.height <= notes.y + 4);
     assert.ok(pcb.y >= nav.y + nav.height);
+    const location = await page.locator(".home .location").boundingBox();
+    assert.ok(location.x >= 0 && location.x + location.width <= width);
     assert.ok(
       await page.evaluate(
         () =>
@@ -142,6 +145,118 @@ const navViewports = [
   [1440, 900],
   [2858, 1800],
 ];
+
+test("Work Index exposes all ten projects and their evidence without JavaScript", async (t) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  t.after(() => context.close());
+  const page = await context.newPage();
+  await page.goto(server.resolvedUrls.local[0] + "work");
+  assert.equal(await page.title(), "Derek Hertzell • Work Index");
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const response = await page.goto(server.resolvedUrls.local[0] + "work/");
+    assert.equal(response.status(), 200);
+    assert.equal(await page.locator("h1").innerText(), "Derek Hertzell");
+    await page.evaluate(() => document.fonts.ready);
+    assert.equal(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      ),
+      0,
+      "Work Index overflow at " + width,
+    );
+    const articles = await page.locator("article").evaluateAll((items) =>
+      items.map((item) => ({
+        id: item.id,
+        title: item.querySelector("h3").innerText,
+        text: item.innerText,
+        links: [...item.querySelectorAll("a")].map((a) =>
+          a.getAttribute("href"),
+        ),
+      })),
+    );
+    assert.equal(articles.length, 10);
+    for (const [i, card] of projectDeck.entries()) {
+      const { id, title, text, links } = articles[i];
+      assert.equal(id, card.id);
+      assert.equal(title, card.name);
+      assert.ok(links.includes("#" + id));
+      assert.ok(links.includes(card.page));
+      if (card.kind === "coursework") {
+        assert.ok(
+          text.includes("Private coursework (Georgia Tech OMSCS Honor Code)"),
+        );
+      } else {
+        assert.ok(links.includes(github + "/" + card.repo));
+        if (card.walkthrough) assert.ok(links.includes(card.walkthrough.href));
+        for (const proof of card.spec.proof)
+          if (proof.href) assert.ok(links.includes(proof.href));
+      }
+    }
+  }
+});
+
+test("Work Index and social links fit beside the desk controls on every route", async (t) => {
+  const page = await opticalPage(t);
+  for (const route of publicRoutes) {
+    await page.goto(server.resolvedUrls.local[0] + route);
+    await page.locator(`[data-focus="${route.slice(1)}"]`).waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    if (route === "#projects")
+      assert.ok(
+        await page
+          .locator('.intro .work-index-link[href="/work/"]')
+          .isVisible(),
+      );
+    const socials = page.locator(".foot .socials");
+    assert.deepEqual(
+      await socials
+        .locator("a")
+        .evaluateAll((links) => links.map((a) => a.getAttribute("href"))),
+      ["/work/", github, linkedin],
+    );
+    for (const [width, height] of [
+      ...navViewports,
+      [960, 900],
+      [961, 900],
+      [1025, 900],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const fits = await socials.evaluate((group) => {
+        const footer = group.closest("footer");
+        const bounds = footer.getBoundingClientRect();
+        const controls = [
+          ...footer.querySelectorAll(".level, .weather-group, .socials a"),
+        ];
+        const boxes = controls.map((el) => el.getBoundingClientRect());
+        return boxes.every(
+          (box, i) =>
+            box.width > 0 &&
+            box.left >= 0 &&
+            box.right <= document.documentElement.clientWidth &&
+            box.top >= bounds.top &&
+            box.bottom <= bounds.bottom &&
+            boxes
+              .slice(i + 1)
+              .every(
+                (other) =>
+                  box.bottom <= other.top ||
+                  other.bottom <= box.top ||
+                  box.right + 6 <= other.left ||
+                  other.right + 6 <= box.left,
+              ),
+        );
+      });
+      assert.ok(fits, route + " footer at " + width);
+    }
+  }
+});
 
 test("Night navigation keeps both edge insets and Day link positions", async (t) => {
   const page = await opticalPage(t);
@@ -272,6 +387,18 @@ test("course artwork matches the acrylic slab and has transparent corners", asyn
   }
 });
 
+function projectLabel(index) {
+  if (index < 3) return `Independent 0${index + 1} / 03`;
+  const course = index < 6 ? "CS 6200 · GIOS" : "CS 6210 · AOS";
+  return `${course} 0${index - 2} / 07`;
+}
+
+async function selectCollection(page, index) {
+  if (index !== 0 && index !== 3) return;
+  const name = index === 0 ? "Independent Projects" : "OMSCS Coursework";
+  await page.getByRole("tab", { name }).click();
+}
+
 for (const motion of ["reduce", "no-preference"]) {
   test(`fixed-pointer project paging cycles all ten cards (${motion})`, async (t) => {
     const page = await opticalPage(t, motion);
@@ -279,7 +406,9 @@ for (const motion of ["reduce", "no-preference"]) {
     const next = page.getByRole("button", { name: "Next project" });
     await next.waitFor();
     await page.evaluate(() => document.fonts.ready);
-    const controls = page.locator(".intro .jelly, .paging, .paging button");
+    const controls = page.locator(
+      ".intro, .project-tabs, .intro .jelly, .paging, .paging button, .tagline, .front-hook, .deck, footer",
+    );
     const boxes = () =>
       controls.evaluateAll((nodes) =>
         nodes.map((node) => node.getBoundingClientRect().toJSON()),
@@ -294,41 +423,113 @@ for (const motion of ["reduce", "no-preference"]) {
         await next.scrollIntoViewIfNeeded();
         const { x, y, width, height } = await next.boundingBox();
         const initial = await boxes();
-        assert.equal(initial.length, 5);
-        for (let i = 0; i <= 10; i++) {
-          if (i) await page.mouse.click(x + width / 2, y + height / 2);
-          const label =
-            "Projects " + String((i % 10) + 1).padStart(2, "0") + " / 10";
-          assert.equal(
-            (await page.locator(".intro .label").textContent())
-              .replace(/\s+/g, " ")
-              .trim(),
-            label,
-          );
-          assert.deepEqual(
-            await boxes(),
-            initial,
-            label + " at " + viewport.width,
-          );
-          assert.equal(await heading.count(), 1);
-          assert.ok(
-            await heading.evaluate(
-              (h) => h === document.querySelector("main h1"),
+        assert.equal(initial.length, 11);
+        const tabs = page
+          .getByRole("tablist", { name: "Project collections" })
+          .getByRole("tab");
+        assert.deepEqual(await tabs.allTextContents(), [
+          "Independent Projects",
+          "OMSCS Coursework",
+        ]);
+        assert.ok(
+          await tabs.evaluateAll((buttons) =>
+            buttons.every(
+              (el) => el.offsetHeight >= 44 && el.scrollWidth <= el.clientWidth,
             ),
-          );
-          const name = await page
-            .locator('.card-front[aria-pressed="true"]')
-            .getAttribute("aria-label");
-          assert.ok(
-            await page
-              .getByRole("heading", { level: 1, name, exact: true })
-              .isVisible(),
-          );
+          ),
+        );
+        for (const [start, count] of [
+          [0, 3],
+          [3, 7],
+        ]) {
+          await selectCollection(page, start);
+          for (let i = 0; i <= count; i++) {
+            if (i) await page.mouse.click(x + width / 2, y + height / 2);
+            const label = projectLabel(start + (i % count));
+            assert.equal(
+              await page.locator(".card-front > svg").count(),
+              Math.min(count, 5),
+            );
+            assert.equal(
+              (await page.locator(".intro .label").textContent())
+                .replace(/\s+/g, " ")
+                .trim(),
+              label,
+            );
+            assert.deepEqual(
+              await boxes(),
+              initial,
+              label + " at " + viewport.width,
+            );
+            assert.equal(await heading.count(), 1);
+            assert.ok(
+              await heading.evaluate(
+                (h) => h === document.querySelector("main h1"),
+              ),
+            );
+            const name = await page
+              .locator('.card-front[aria-pressed="true"]')
+              .getAttribute("aria-label");
+            assert.ok(
+              await page
+                .getByRole("heading", { level: 1, name, exact: true })
+                .isVisible(),
+            );
+          }
         }
       }
     }
   });
 }
+
+test("About introduces Derek before the camera on phones and restores focus after the build notes", async (t) => {
+  const page = await opticalPage(t);
+  await page.goto(server.resolvedUrls.local[0] + "#about");
+  const trigger = page.getByRole("button", { name: "Under the Hood" });
+  const dialog = page.getByRole("dialog", { name: "Under the Hood" });
+  for (const viewport of [
+    ...viewerViewports,
+    { width: 320, height: 720 },
+    { width: 760, height: 900 },
+    { width: 761, height: 900 },
+  ]) {
+    await page.setViewportSize(viewport);
+    for (const time of ["Day", "Night"]) {
+      await setSky(page, time, "clear");
+      await page.evaluate(() => document.fonts.ready);
+      const summary = page.locator(".about-summary");
+      assert.equal(await summary.isVisible(), viewport.width <= 760);
+      if (viewport.width <= 760) {
+        const rows = [
+          ".story-intro",
+          ".photo-browser",
+          ".biography",
+          ".story-actions",
+          ".visitors-log",
+        ];
+        let bottom = -Infinity;
+        for (const row of rows) {
+          const box = await page.locator(row).boundingBox();
+          assert.ok(box.y >= bottom, row + " out of order at " + viewport.width);
+          bottom = box.y + box.height;
+        }
+        const lines = await summary.evaluate((el) =>
+          Math.round(el.offsetHeight / parseFloat(getComputedStyle(el).lineHeight)),
+        );
+        assert.ok(lines <= 2);
+      }
+      const scene = page.locator(".about .scene-content");
+      assert.equal(await scene.evaluate((el) => el.scrollWidth - el.clientWidth), 0);
+      const box = await trigger.boundingBox();
+      assert.ok(box.width >= 44 && box.height >= 44);
+      await trigger.click();
+      await dialog.waitFor();
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "detached" });
+      assert.ok(await trigger.evaluate((el) => el === document.activeElement));
+    }
+  }
+});
 
 test("Night About scrolls vertically without drifting sideways over Work", async (t) => {
   const page = await opticalPage(t);
@@ -378,11 +579,12 @@ test("all ten backs keep actions reachable and only products offer proof", async
   for (const viewport of deskViewports) {
     await page.setViewportSize(viewport);
     for (let i = 0; i < 10; i++) {
+      await selectCollection(page, i);
       assert.equal(
         (await page.locator(".intro .label").textContent())
           .replace(/\s+/g, " ")
           .trim(),
-        "Projects " + String(i + 1).padStart(2, "0") + " / 10",
+        projectLabel(i),
       );
       await page.locator(".intro .jelly").click();
       const back = page.getByRole("region", { name: / details$/ });
@@ -394,19 +596,31 @@ test("all ten backs keep actions reachable and only products offer proof", async
         i < 3 ? ["90-Second Spec", "Inspect Proof"] : ["90-Second Spec"],
       );
       const panel = dialog.getByRole("tabpanel", { name: "90-Second Spec" });
+      assert.deepEqual(await panel.locator("h3").allTextContents(), [
+        "What it is",
+        "Approach",
+        "Trade-offs",
+        "Verification",
+      ]);
+      const { overview, approach, tradeoffs, verified } = projectDeck[i].spec;
+      assert.deepEqual(await panel.locator("section p").allTextContents(), [
+        overview,
+        approach,
+        tradeoffs,
+        verified,
+      ]);
+      assert.equal(
+        await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
+        0,
+      );
+      const summary = await panel.innerText();
+      assert.ok(summary.trim().split(/\s+/).length < 150, summary);
       if (i < 3) {
-        const summary = await panel.innerText();
-        assert.ok(summary.trim().split(/\s+/).length < 200, summary);
         await dialog.getByRole("tab", { name: "Inspect Proof" }).click();
         assert.equal(await dialog.locator("section").count(), 3);
       } else {
         assert.equal(await panel.getByRole("link").count(), 1);
-        assert.deepEqual(
-          await panel.locator("h3").allTextContents(),
-          i < 6
-            ? ["Problem & task", "Tradeoff", "What I learned"]
-            : ["Pitch", "Systems idea", "What I built", "Tradeoff"],
-        );
+        assert.match(summary, /kept private per Georgia Tech OMSCS Honor Code/);
       }
       await page.keyboard.press("Escape");
       await page.getByRole("button", { name: "Next project" }).click();
@@ -549,13 +763,15 @@ test("full-bleed fronts turn in place and focused flip-back clears every title",
     await page.setViewportSize(viewport);
     for (const time of ["Day", "Night"]) {
       await setSky(page, time, "clear");
-      const fronts = page.locator(".card-front");
-      assert.equal(await fronts.count(), 10);
-      assert.equal(await fronts.locator("img,image").count(), 0);
       assert.ok(await page.locator("#card-prism polygon").count());
       for (const reducedMotion of ["reduce", "no-preference"]) {
         await page.emulateMedia({ reducedMotion });
-        for (const [index, front] of (await fronts.all()).entries()) {
+        for (let index = 0; index < 10; index++) {
+          await selectCollection(page, index);
+          const fronts = page.locator(".card-front");
+          assert.equal(await fronts.count(), index < 3 ? 3 : 7);
+          const front = fronts.nth(index < 3 ? index : index - 3);
+          assert.equal(await front.locator("img,image").count(), 0);
           assert.equal(await front.getAttribute("aria-pressed"), "true");
           const fit = await front.evaluate((el, index) => {
             const art = el.querySelector("svg");
@@ -563,6 +779,11 @@ test("full-bleed fronts turn in place and focused flip-back clears every title",
             const tags = [...art.querySelectorAll(".card-tags text")];
             const frontBox = el.getBoundingClientRect();
             const artBox = art.getBoundingClientRect();
+            const badge = art.querySelector(".card-number");
+            const pill = badge.previousElementSibling.getBoundingClientRect();
+            const mark = art.querySelector("g").getBoundingClientRect();
+            const badgeBox = badge.getBoundingClientRect();
+            const lines = [...art.querySelectorAll(".card-lettering text")];
             const title = document.querySelector(".orbit-title");
             return (
               root.scrollWidth === root.clientWidth &&
@@ -571,8 +792,30 @@ test("full-bleed fronts turn in place and focused flip-back clears every title",
               Math.abs(artBox.height - frontBox.height) < 1 &&
               art.querySelector('[fill="url(#card-prism)"]') &&
               art.querySelector(".card-scene path") &&
-              art.querySelector(".card-number").textContent ===
-                "DH-" + String(index + 1).padStart(3, "0") &&
+              badge.textContent ===
+                (index < 3
+                  ? "DH-00" + (index + 1)
+                  : index < 6
+                    ? "CS 6200"
+                    : "CS 6210") &&
+              badgeBox.left > pill.left &&
+              badgeBox.right < pill.right &&
+              badgeBox.top > pill.top &&
+              badgeBox.bottom < pill.bottom &&
+              lines.length > 0 &&
+              lines.every((line) => {
+                const box = line.getBoundingClientRect();
+                const unit = artBox.width / 529;
+                return (
+                  !line.hasAttribute("textLength") &&
+                  !line.hasAttribute("lengthAdjust") &&
+                  getComputedStyle(line).fill === "rgb(255, 250, 242)" &&
+                  box.left >= artBox.left + 52 * unit &&
+                  box.right <= artBox.left + 477 * unit &&
+                  (box.top > mark.bottom || box.left > mark.right) &&
+                  (box.top > pill.bottom || box.right < pill.left)
+                );
+              }) &&
               tags.length === 2 &&
               tags.every(
                 (tag) =>
@@ -621,20 +864,26 @@ test("full-bleed fronts turn in place and focused flip-back clears every title",
 
 test("the spine follows native scroll, scrubs and hides on a short tab", async (t) => {
   const page = await opticalPage(t);
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(server.resolvedUrls.local[0] + "#projects");
+  // At phone width the After Class spec scrolls and its proof fits.
+  await page.getByRole("button", { name: "Next project" }).click();
   await page.locator(".paging .spec-key").click();
+  await page.getByRole("dialog", { name: "After Class" }).waitFor();
+  await page.evaluate(() => document.fonts.ready);
   const thumb = page.locator(".spine-thumb");
-  const panel = page.getByRole("tabpanel");
+  const panel = page.getByRole("dialog").getByRole("tabpanel");
   const fade = () => panel.evaluate((el) => getComputedStyle(el).maskImage);
+  await thumb.waitFor();
   const start = await thumb.boundingBox({ timeout: 2000 });
   assert.notEqual(await fade(), "none");
   await panel.press("End");
-  await page.locator("[role=tabpanel]:not([data-more])").waitFor();
+  await page.locator("dialog [role=tabpanel]:not([data-more])").waitFor();
   assert.ok((await thumb.boundingBox()).y > start.y);
   assert.equal(await fade(), "none");
   const rail = await page.locator(".spine").boundingBox();
   await page.mouse.click(rail.x - 3, rail.y + 1);
-  await page.locator("[role=tabpanel][data-more]").waitFor();
+  await page.locator("dialog [role=tabpanel][data-more]").waitFor();
   assert.equal(await panel.evaluate((el) => el.scrollTop), 0);
   await page.mouse.move(rail.x + 2, rail.y + 8);
   await page.mouse.down();
@@ -749,10 +998,39 @@ test("Say hello clears the y descender and balances the slider", async (t) => {
           JSON.stringify(metrics),
         );
       }
+      const links = page.locator(".direct-links");
+      const targets = links.locator("a, button");
+      assert.equal(await targets.count(), 3);
+      for (const target of await targets.all()) {
+        const box = await target.boundingBox();
+        assert.ok(box.width >= 44 && box.height >= 44);
+        assert.ok(box.x >= 0 && box.x + box.width <= viewport.width);
+      }
+      const color = await links.evaluate((el) =>
+        getComputedStyle(el).color.match(/\d+/g),
+      );
+      const background = await links.screenshot({
+        style: ".direct-links > * { visibility: hidden }",
+      });
+      const pixels = await sharp(background).removeAlpha().raw().toBuffer();
+      const fg = luminance(color) + 0.05;
+      let minimum = Infinity;
+      for (let i = 0; i < pixels.length; i += 3) {
+        const bg = luminance(pixels.subarray(i, i + 3)) + 0.05;
+        minimum = Math.min(minimum, Math.max(bg / fg, fg / bg));
+      }
+      t.diagnostic(
+        time + " " + viewport.width + "px direct links " + minimum.toFixed(2),
+      );
+      assert.ok(minimum >= 5.5);
       const before = await title.boundingBox();
+      const direct = await links.boundingBox();
       for (let i = 0; i < 2; i++) {
         await toggle.evaluate((el) => el.click());
         assert.deepEqual(await title.boundingBox(), before);
+        assert.deepEqual(await links.boundingBox(), direct);
+        const scene = page.locator(".contact .scene-content");
+        assert.equal(await scene.evaluate((el) => el.scrollWidth - el.clientWidth), 0);
       }
     }
   }
@@ -991,14 +1269,13 @@ for (const viewport of viewports) {
       // Sample during the turn too. A scrollbar can appear for just a few frames.
       const frames = await button.evaluate(async (trigger) => {
         const root = document.documentElement;
+        const anchors = document.querySelectorAll(".intro, .direct-links, footer");
         const read = () => [
           root.scrollHeight,
           root.clientWidth,
           window.scrollY,
-          ...[".intro", "footer"].flatMap((selector) => {
-            const { x, y } = document
-              .querySelector(selector)
-              .getBoundingClientRect();
+          ...Array.from(anchors).flatMap((el) => {
+            const { x, y } = el.getBoundingClientRect();
             return [x, y];
           }),
         ];
@@ -1148,11 +1425,11 @@ test("shell reflections are masked and printing stays on tabs and bezels", async
   await page.locator(".paging .spec-key").click();
   await page.getByRole("tab", { name: "Inspect Proof" }).click();
   assert.match(
-    (await layer('[role="tab"][aria-selected="true"]')).ink,
+    (await layer('dialog [role="tab"][aria-selected="true"]')).ink,
     /radial-gradient/,
   );
   assert.equal(
-    (await layer('[role="tab"][aria-selected="false"]')).ink,
+    (await layer('dialog [role="tab"][aria-selected="false"]')).ink,
     "none",
   );
 });

@@ -10,6 +10,47 @@ import { projectDeck } from "../content";
 
 afterEach(cleanup);
 
+it("switches collections with roving focus and resets the visible card and back", async () => {
+  const user = userEvent.setup();
+  const { container } = render(<Deck />);
+  expect(
+    screen.getByRole("tablist", { name: "Project collections" }),
+  ).toBeVisible();
+  const independent = screen.getByRole("tab", {
+    name: "Independent Projects",
+    selected: true,
+  });
+  const coursework = screen.getByRole("tab", {
+    name: "OMSCS Coursework",
+    selected: false,
+  });
+  expect(independent.tabIndex).toBe(0);
+  expect(coursework.tabIndex).toBe(-1);
+  await user.click(screen.getByRole("button", { name: "Under Wraps" }));
+  await user.click(coursework);
+  expect(coursework).toHaveFocus();
+  expect(coursework.tabIndex).toBe(0);
+  expect(independent.tabIndex).toBe(-1);
+  expect(container.querySelector(".card-back > svg")).toBeNull();
+  expect(
+    screen.getByRole("heading", { name: "TCP File Transfer" }),
+  ).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Previous project" }));
+  await user.click(screen.getByRole("button", { name: "MapReduce" }));
+  await user.click(independent);
+  expect(container.querySelector(".card-back > svg")).toBeNull();
+  expect(screen.getByRole("heading", { name: "Rewind Rumble" })).toBeVisible();
+  for (const key of ["ArrowLeft", "ArrowRight", "End", "Home"]) {
+    await user.keyboard(`{${key}}`);
+    const course = key === "ArrowLeft" || key === "End";
+    expect(screen.getByRole("tab", { selected: true })).toHaveFocus();
+    expect(course ? coursework : independent).toHaveFocus();
+    expect(container.querySelector(".intro .label")).toHaveTextContent(
+      course ? "CS 6200 · GIOS 01 / 07" : "Independent 01 / 03",
+    );
+  }
+});
+
 it("prints ten native acrylic fronts with serials, two tags and product-only captures", () => {
   const tags = [
     ["RUST PHYSICS", "LOCAL WI-FI"],
@@ -31,15 +72,40 @@ it("prints ten native acrylic fronts with serials, two tags and product-only cap
   expect(container.querySelector("#card-prism polygon")).toBeTruthy();
   const next = screen.getByRole("button", { name: "Next project" });
   projectDeck.forEach((card, i) => {
-    expect(container.querySelectorAll(".card-front > svg")).toHaveLength(5);
+    if (i === 3)
+      fireEvent.click(screen.getByRole("tab", { name: "OMSCS Coursework" }));
+    expect(container.querySelectorAll(".card-front > svg")).toHaveLength(
+      i < 3 ? 3 : 5,
+    );
     const front = container.querySelector('.card-front[aria-pressed="true"]')!;
     expect(front).toHaveAttribute("aria-label", card.name);
     const artwork = front.querySelector("svg");
     expect(artwork).toHaveAttribute("viewBox", "0 0 529 816");
     expect(artwork?.querySelector('[fill="url(#card-prism)"]')).toBeTruthy();
     expect(artwork?.querySelector(".card-scene path")).toBeTruthy();
+    const lettering = front.querySelector(".card-lettering")!;
+    expect(lettering).toHaveAttribute("fill", "#fffaf2");
+    expect(lettering).toHaveAttribute("stroke", "#1b102d");
+    expect(lettering).toHaveAttribute("paint-order", "stroke");
+    expect(lettering.querySelector("[textLength], [lengthAdjust]")).toBeNull();
+    expect(
+      [...lettering.querySelectorAll("text")].map((row) => row.textContent),
+    ).toEqual(
+      [
+        ["Rewind", "Rumble"],
+        ["After", "Class"],
+        ["Under", "Wraps"],
+        ["TCP File", "Transfer"],
+        ["Proxy", "Cache"],
+        ["gRPC", "File Sync"],
+        ["VM Resource", "Manager"],
+        ["Barrier", "Sync"],
+        ["Async", "gRPC Store"],
+        ["MapReduce"],
+      ][i],
+    );
     expect(artwork?.querySelector(".card-number")?.textContent).toBe(
-      "DH-" + String(i + 1).padStart(3, "0"),
+      i < 3 ? "DH-00" + (i + 1) : i < 6 ? "CS 6200" : "CS 6210",
     );
     expect(
       [...front.querySelectorAll(".card-tags text")].map(
@@ -66,7 +132,9 @@ it("frames every back in the front's acrylic shell, prism and glints", () => {
   const { container } = render(<Deck />);
   const next = screen.getByRole("button", { name: "Next project" });
   expect(container.querySelector(".card-back > svg")).toBeNull();
-  projectDeck.forEach((card) => {
+  projectDeck.forEach((card, i) => {
+    if (i === 3)
+      fireEvent.click(screen.getByRole("tab", { name: "OMSCS Coursework" }));
     fireEvent.click(
       container.querySelector('.card-front[aria-pressed="true"]')!,
     );
@@ -92,7 +160,12 @@ it("leaves the back transparent behind the acrylic frame", () => {
 it("turns a side card over in place and keeps tab and arrow navigation on the visible side", async () => {
   const user = userEvent.setup();
   render(<Deck />);
-  expect(screen.queryByRole("link")).toBeNull();
+  function expectOnlyWorkIndex() {
+    const link = screen.getByRole("link");
+    expect(link).toHaveAccessibleName("Work Index");
+    expect(link).toHaveAttribute("href", "/work/");
+  }
+  expectOnlyWorkIndex();
   await user.click(screen.getByRole("button", { name: "After Class" }));
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.getByRole("button", { name: "Flip back" })).toHaveFocus();
@@ -101,7 +174,7 @@ it("turns a side card over in place and keeps tab and arrow navigation on the vi
   expect(beta).toHaveFocus();
   expect(beta).toHaveAttribute("href", "https://useafterclass.com");
   await user.keyboard("{Escape}");
-  expect(screen.queryByRole("link")).toBeNull();
+  expectOnlyWorkIndex();
   expect(screen.getByRole("button", { name: "After Class" })).toHaveFocus();
   await user.keyboard("{Enter}{ArrowRight}");
   expect(screen.getByRole("button", { name: "Under Wraps" })).toHaveFocus();
@@ -109,18 +182,6 @@ it("turns a side card over in place and keeps tab and arrow navigation on the vi
   expect(
     screen.getByRole("link", { name: "Interactive demo" }),
   ).toHaveAttribute("href", "https://underwraps-family.vercel.app/demo");
-  for (const course of [
-    "Multithreaded file transfer",
-    "Proxy cache",
-    "gRPC distributed file system",
-    "vCPU scheduler and memory coordinator",
-    "Barrier synchronization",
-    "Async gRPC store",
-    "MapReduce",
-  ]) {
-    await user.keyboard("{ArrowRight}");
-    expect(screen.getByRole("button", { name: course })).toHaveFocus();
-  }
   await user.keyboard("{ArrowRight}{Enter}");
   expect(screen.getByRole("link", { name: "Demo gallery" })).toHaveAttribute(
     "href",

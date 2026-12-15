@@ -8,6 +8,10 @@ export const cats = [
   { name: "Fuji", line: "Stay close, okay?", role: "Tabby · chatty cuddlebug" },
 ] as const;
 
+export const email = "hello@derekhertzell.dev";
+export const github = "https://github.com/DerekHertz";
+export const linkedin = "https://www.linkedin.com/in/derekhertzell/";
+
 export const projects = [
   {
     name: "Rewind Rumble",
@@ -15,38 +19,45 @@ export const projects = [
     page: "https://github.com/DerekHertz/RewindRumble#demo",
     linkLabel: "Demo gallery",
     stack: "Rust + React",
-    pitch:
-      "A living-room party game on your TV where every player’s phone is a buzzer.",
-    detail:
-      "Host from a laptop, scan a QR code over local Wi-Fi, and guess what happens next in shared video clips.",
+    fullTitle: "Rewind Rumble",
+    artLines: ["Rewind", "Rumble"],
+    capture: {
+      src: "/art/cards/rewind-rumble.webp",
+      alt: "Hot Seat results and the players on the TV stage",
+    },
+    tags: ["RUST PHYSICS", "LOCAL WI-FI"],
     resumePitch:
       "Living-room TV party game controlled by phones over local Wi-Fi, gated by 64 automated crowd physics simulations.",
+    pitch:
+      "A family wrapped TV party game where players use phones as buzzers over local Wi-Fi.",
+    hook: "Local Wi-Fi play · <=1.5s crowd settle",
     spec: {
-      headline: "64 crowd sims · <= 1.5s settle",
-      outcome:
-        "Groups turn shared video clips into a living-room TV game show controlled from their phones over local Wi-Fi.",
-      metric:
-        "Automated physics tests require all avatars to settle into place within 1.5 seconds across 64 crowd simulations.",
-      built:
-        "AI-assisted workflow gated by physics simulations, browser checks, and a strict repo merge gate.",
-      caught:
-        "Avatars got stranded on top of other players' heads—all 64 simulations failed before PR #176 and passed after.",
-      next: "Restore jumping when wedged between heads (follow-up from PR #176) and fix a stale desktop integration assertion (issue #147).",
+      headline: "64 simulated avatar cases",
+      overview:
+        'An end-of-year "family wrapped" TV party game hosted from a laptop. Players scan a QR code and use their phones as buzzers to guess what happens next in shared video clips.',
+      approach:
+        "I chose local Wi-Fi hosting so family videos stay off cloud servers, and required automated crowd-physics checks in the merge gate so avatars settle reliably.",
+      tradeoffs:
+        "Local hosting keeps personal clips private on the home network, though everyone has to be on the same Wi-Fi to join.",
+      verified:
+        "Automated physics tests check 64 simulated avatar cases and verify every case settles within 1.5 seconds (PR #176).",
       proof: [
-        {
-          label: "Command",
-          receipt:
-            "pnpm merge-gate (scripts/merge-gate.mjs) runs the web Vitest suites and gate checks.",
-        },
         {
           label: "Physics regression",
           receipt:
-            "crowdPush.test.ts enforces <= 1.5s crowd settle across 64 simulation runs (PR #176).",
+            "crowdPush.test.ts checks the 1.5-second settling limit across 64 simulated cases.",
+          href: "https://github.com/DerekHertz/RewindRumble/pull/176",
+          linkText: "PR #176",
         },
         {
-          label: "Known open edge case",
+          label: "Merge check",
           receipt:
-            "Stale desktop integration assertion tracked outside the merge gate (Issue #147).",
+            "pnpm merge-gate runs the web Vitest suites, including the crowd tests.",
+        },
+        {
+          label: "Remaining edge case",
+          receipt:
+            "An avatar wedged between two heads can still lose the ability to jump.",
         },
       ],
     },
@@ -57,36 +68,49 @@ export const projects = [
     page: "https://useafterclass.com",
     linkLabel: "Invite-only beta",
     stack: "Bun + SQLite",
-    pitch: "An active-recall study companion for YouTube lectures.",
-    detail:
-      "Explain a concept in your own words, then jump straight to the exact video frame or caption to verify your answer.",
+    fullTitle: "After Class",
+    artLines: ["After", "Class"],
+    capture: {
+      src: "/art/cards/after-class.webp",
+      alt: "After Class study room with a lecture recall prompt",
+    },
+    tags: ["TLA+ VERIFIED", "FRAME RECALL"],
     resumePitch:
       "Active-recall study companion for YouTube lectures, backed by a 76-state TLA+ verified save-and-retry flow.",
+    pitch:
+      "An active-recall study companion for YouTube lectures tied back to exact video frames.",
+    hook: "Invite-only beta · 76 TLA+ save states",
+    walkthrough: {
+      label: "Public walkthrough",
+      href: "https://github.com/DerekHertz/after-class#how-it-works",
+    },
     spec: {
-      headline: "76 TLA+ states · mutant-checked",
-      outcome:
-        "A study companion for YouTube lectures—learners explain concepts in their own words and jump straight back to the supporting frame or caption.",
-      metric:
-        "The finish-and-save flow is formally modeled in TLA+ across 76 states and verified alongside deliberately broken model mutants.",
-      built:
-        "AI-assisted workflow backed by Bun test suites and TLA+ formal verification.",
-      caught:
-        "Failed saves stayed stuck after a retry; regression #95 proves retrying across a restart saves cleanly once.",
-      next: "Prevent delayed network responses from hiding a newly requested review (issue #354).",
+      headline: "76 finish-and-save states",
+      overview:
+        "An active-recall study companion for YouTube lectures in invite-only beta, with a public walkthrough. Learners explain concepts in their own words, then jump straight back to the supporting frame or caption.",
+      approach:
+        "I designed the study flow to check explanations against source frames, keep skipped footage out of watched progress, and formally model session saves.",
+      tradeoffs:
+        "Counting only watched intervals makes progress honest, though scrubbing through a lecture adds extra playback state to keep aligned.",
+      verified:
+        "A TLA+ model checks 76 finish-and-save states against broken variants, alongside a restart retry test (Issue #95) and skipped-footage playback checks.",
       proof: [
+        {
+          label: "Save regression",
+          receipt:
+            "The retry test covers a failed save followed by a restart and a single successful save.",
+          href: "https://github.com/DerekHertz/after-class/issues/95",
+          linkText: "Issue #95",
+        },
         {
           label: "Formal model",
           receipt:
-            "docs/flows/model/check-review-end.sh explores 76 finish-and-save states and asserts broken mutant variants fail (verify-review-end/SKILL.md).",
+            "check-review-end.sh explores 76 finish-and-save states and checks that broken model variants fail.",
         },
         {
-          label: "Playback boundary test",
+          label: "Playback boundary",
           receipt:
-            "bun test (test/capture.test.ts) proves skipped lecture footage stays outside watched intervals.",
-        },
-        {
-          label: "Known open edge case",
-          receipt: "Delayed-response race tracked in Issue #354.",
+            "bun test test/capture.test.ts checks that skipped footage stays outside watched intervals.",
         },
       ],
     },
@@ -97,200 +121,225 @@ export const projects = [
     page: "https://underwraps-family.vercel.app/demo",
     linkLabel: "Interactive demo",
     stack: "Next.js + Postgres",
-    pitch: "Shared gift wishlists that keep the surprise intact.",
-    detail:
-      "Claim a gift on a group wishlist—everyone except the recipient sees it’s taken, so nobody buys a duplicate.",
+    fullTitle: "Under Wraps",
+    artLines: ["Under", "Wraps"],
+    capture: {
+      src: "/art/cards/under-wraps.webp",
+      alt: "Two wrapped gifts on a demo member’s wishlist",
+    },
+    tags: ["CLAIM RACE", "PRIVACY MUTANTS"],
     resumePitch:
       "Shared group gift wishlists enforced by Postgres concurrency tests and automated privacy mutation checks.",
+    pitch:
+      "Shared group gift wishlists where shoppers coordinate claims without spoiling the surprise.",
+    hook: "Interactive demo · 10-way claim tests",
     spec: {
-      headline: "10-way claim race · 4 privacy mutants",
-      outcome:
-        "Shared group gift wishlists that keep surprises intact—everyone except the recipient sees claimed gifts so nobody buys a duplicate.",
-      metric:
-        "Real Postgres concurrency tests pit 10 simultaneous claimers against one gift to enforce a single winner; 4 privacy mutants verify no redaction leak slips through.",
-      built:
-        "AI-assisted workflow guarded by Postgres race tests, redaction mutation testing, and end-to-end browser privacy checks.",
-      caught:
-        "Wishes appeared in random order when timestamps tied (reproduced and fixed in PR #36).",
-      next: "Catch contradictory agent instructions automatically in CI (open PR #121).",
+      headline: "10-way claim race · 4 privacy variants",
+      overview:
+        "A shared group gift wishlist app that keeps surprises secret. Shoppers claim gifts to avoid duplicates while the recipient view stays blind, with a giver/recipient switcher in the interactive demo.",
+      approach:
+        "I designed the app around two core risks: simultaneous shoppers claiming the same gift, and claim details leaking across viewer roles.",
+      tradeoffs:
+        "Hiding claims from recipients keeps surprises intact, though every screen and query showing a wishlist must filter by viewer role.",
+      verified:
+        "Automated checks run 10 simultaneous claims on one gift, catch 4 broken privacy variants (redaction mutants), test recipient browser views, and cover tied wishlist ordering (PR #36).",
       proof: [
         {
-          label: "Concurrency invariant",
+          label: "Claim race",
           receipt:
-            "claims.postgres.test.ts runs 10 simultaneous claimers against Postgres and asserts a single winner.",
+            "claims.postgres.test.ts sends ten claims for one gift to Postgres and checks for one winner.",
         },
         {
-          label: "Privacy mutation testing",
+          label: "Recipient privacy",
           receipt:
-            "pnpm test:redaction-mutants deliberately breaks 4 recipient-privacy protections and requires tests to catch every regression.",
+            "pnpm test:redaction-mutants breaks four privacy protections. Browser tests also check what recipients see.",
         },
         {
-          label: "Browser privacy gate",
+          label: "Wishlist order",
           receipt:
-            "pnpm verify verifies recipient redaction end-to-end in a real browser.",
+            "I reproduced and fixed unstable ordering when two wishes shared a timestamp.",
+          href: "https://github.com/DerekHertz/UnderWraps/pull/36",
+          linkText: "PR #36",
         },
       ],
     },
   },
 ] as const;
-const productNotes = {
-  RewindRumble: {
-    capture: {
-      src: "/art/cards/rewind-rumble.webp",
-      alt: "Hot Seat results and the players on the TV stage",
-    },
-    tags: ["RUST PHYSICS", "LOCAL WI-FI"] as const,
-    summary:
-      "Turn shared video clips into a live TV game show controlled from players' phones.",
-    problem:
-      "When a crowd of players jumps at once, avatars overlap or get stuck—breaking readability on a shared screen.",
-    approach:
-      "Built a Rust-backed crowd physics simulation and gated every merge behind automated settling-time tests.",
-    tradeoff:
-      "Local Wi-Fi keeps large video files private and latency low, but requires all players on the same network.",
-  },
-  "after-class": {
-    capture: {
-      src: "/art/cards/after-class.webp",
-      alt: "After Class study room with a lecture recall prompt",
-    },
-    tags: ["TLA+ VERIFIED", "FRAME RECALL"] as const,
-    summary:
-      "Explain a lecture in your own words and check it against the exact source frame.",
-    problem:
-      "Double-checking a concept usually means scrubbing blindly through an hour-long video.",
-    approach:
-      "Link each explanation to a timestamped frame or caption, backed by a formally verified save-and-retry flow.",
-    tradeoff:
-      "Tracking exact watched intervals prevents false progress when users skip ahead, at the cost of tighter playback state management.",
-  },
-  UnderWraps: {
-    capture: {
-      src: "/art/cards/under-wraps.webp",
-      alt: "Two wrapped gifts on a demo member’s wishlist",
-    },
-    tags: ["CLAIM RACE", "PRIVACY MUTANTS"] as const,
-    summary:
-      "Coordinate group gifts without spoiling the surprise for the recipient.",
-    problem:
-      "Two people can claim the same gift at once, or a leaky query can accidentally reveal who bought what.",
-    approach:
-      "Enforce single-winner claims in Postgres and run automated privacy mutation tests across every user view.",
-    tradeoff:
-      "Role-aware redaction guarantees zero spoilers, but every query and UI view must be verified per viewer.",
-  },
-};
+
+const coursework = {
+  kind: "coursework",
+  linkLabel: "Course overview",
+  evidenceNote:
+    "Coursework repository kept private per Georgia Tech OMSCS Honor Code.",
+} as const;
 
 const gios = {
-  kind: "coursework",
+  ...coursework,
   course: "CS 6200",
   courseGroup: "GIOS",
   stack: "CS 6200 · GIOS",
   page: "https://omscs.gatech.edu/cs-6200-introduction-operating-systems",
-  linkLabel: "Course overview",
 } as const;
 const aos = {
-  kind: "coursework",
+  ...coursework,
   course: "CS 6210",
   courseGroup: "AOS",
   stack: "CS 6210 · AOS",
   page: "https://omscs.gatech.edu/cs-6210-advanced-operating-systems",
-  linkLabel: "Course overview",
 } as const;
 
 export const projectDeck = [
   ...projects.map((product) => ({
     ...product,
-    ...productNotes[product.repo],
     kind: "product" as const,
     id: product.repo,
   })),
   {
     ...gios,
     id: "gios-file-transfer",
-    tags: ["TCP SOCKETS", "THREAD POOL"] as const,
-    name: "Multithreaded file transfer",
-    problemTask:
-      "Build a custom HTTP-like file transfer protocol over raw TCP sockets with strict header validation and timeouts, then scale both the server and client to handle concurrent workloads with boss-worker POSIX thread pools.",
-    tradeoff:
-      "Passing request context ownership and duplicated paths from the boss thread to workers adds explicit cleanup responsibility, but prevents use-after-free bugs and lets workers stream files concurrently with thread-safe pread().",
-    learned:
-      "Clean concurrency is mostly about boundaries and teardown—early client tests hung on shutdown until I paired a global completion flag with pthread_cond_broadcast() to wake every sleeping worker, and Valgrind with AddressSanitizer caught ownership bugs before they became silent leaks.",
+    tags: ["TCP SOCKETS", "THREAD POOL"],
+    name: "TCP File Transfer",
+    fullTitle: "Multithreaded TCP File Transfer",
+    artLines: ["TCP File", "Transfer"],
+    pitch:
+      "A multithreaded C file transfer server and client built over raw POSIX TCP sockets.",
+    hook: "C POSIX sockets · Valgrind & ASan checked",
+    spec: {
+      overview:
+        "A multithreaded TCP file transfer server and client written in C. Clients send concurrent file requests over POSIX sockets while the server validates headers and streams files in parallel.",
+      approach:
+        "I designed boss-worker POSIX thread pools where each worker owns and frees its request context, paired with a completion flag and broadcast wakeup so idle workers exit cleanly on shutdown.",
+      tradeoffs:
+        "Per-worker ownership enables parallel file streaming without heavy locking, though every exit and error path must release its own memory.",
+      verified:
+        "I tested concurrent transfers and shutdown behavior under Valgrind and AddressSanitizer to confirm clean memory ownership and leak-free teardown.",
+    },
   },
   {
     ...gios,
     id: "gios-proxy-cache",
-    tags: ["POSIX QUEUE", "SHARED MEMORY"] as const,
-    name: "Proxy cache",
-    problemTask:
-      "Build a proxy server that translates file requests into HTTP via libcurl, then connect it to a separate multithreaded cache daemon using POSIX message queues for commands and shared memory for chunked file transfers.",
-    tradeoff:
-      "Splitting control (message queues) from data (shared-memory slots) avoids copying large files through the kernel, but couples both processes tightly—requiring tests with fewer, equal, and more segments than worker threads to prove workers block cleanly instead of deadlocking.",
-    learned:
-      "IPC error paths cannot just exit()—an early failure path terminated the cache without returning its shared-memory slot to the free queue, hanging the proxy until timeout. Returning cleanly and releasing slots fixed the hang even under artificial 100ms cache delays.",
+    tags: ["POSIX QUEUE", "SHARED MEMORY"],
+    name: "Proxy Cache",
+    fullTitle: "Proxy Cache",
+    artLines: ["Proxy", "Cache"],
+    pitch:
+      "An HTTP proxy linked to a cache daemon via POSIX message queues and shared memory.",
+    hook: "Message-queue control · shared-memory data",
+    spec: {
+      overview:
+        "A multithreaded HTTP proxy server paired with a separate cache daemon in C. The proxy handles file requests and reads cached responses directly from inter-process shared memory.",
+      approach:
+        "I separated control from data using POSIX message queues for commands and shared-memory slots for file chunks, ensuring error paths return cleanly and free their slots.",
+      tradeoffs:
+        "Shared memory avoids copying large payloads through the kernel, though both processes depend on strict slot handoff to prevent stalls.",
+      verified:
+        "I tested with fewer, equal, and more slots than workers, including cache errors and a 100 ms cache delay, to confirm clean blocking and recovery.",
+    },
   },
   {
     ...gios,
     id: "gios-grpc-dfs",
-    tags: ["CHUNK STREAM", "INOTIFY"] as const,
-    name: "gRPC distributed file system",
-    problemTask:
-      "Design and implement a concurrent client-server file system in C++ over gRPC with chunked streaming, write locks, local inotify directory watching, and asynchronous server-to-client consistency callbacks.",
-    tradeoff:
-      "Batching updates into a single repeated FileMetaData callback avoids blocking clients on per-file streams, and staging writes to .tmp files before renaming prevents inotify feedback loops—at the cost of filtering .tmp paths during directory scans.",
-    learned:
-      "File sync lives in the edge cases: inotify fires IN_CREATE before a new file has any bytes (requiring a 0-byte cancel and lock release), and reconciling concurrent clients required combining checksums with utime()-synced mtimes rather than trusting timestamps alone.",
+    tags: ["CHUNK STREAM", "INOTIFY"],
+    name: "gRPC File Sync",
+    fullTitle: "gRPC Distributed File System",
+    artLines: ["gRPC", "File Sync"],
+    pitch:
+      "A concurrent C++ distributed file system that keeps client directories synced over gRPC.",
+    hook: "C++ gRPC sync · locks, inotify & staging",
+    spec: {
+      overview:
+        "A concurrent C++ distributed file system over gRPC that keeps multiple client directories synchronized with a central server using chunked file streaming and asynchronous update callbacks.",
+      approach:
+        "I combined server-side write locks, local inotify directory watching, and .tmp write staging before atomic rename, while cancelling empty zero-byte uploads so partial files never lock out peers.",
+      tradeoffs:
+        "Staging incoming files as .tmp prevents sync feedback loops and half-written reads, though every directory scan has to filter temporary files out.",
+      verified:
+        "I reconciled concurrent client edits using file checksums and synchronized modification times, and checked that staged local writes do not trigger repeat uploads.",
+    },
   },
   {
     ...aos,
     id: "aos-vcpu-memory",
-    tags: ["5% SPREAD", "RAM STEPS"] as const,
-    name: "vCPU scheduler and memory coordinator",
-    pitch: "Rebalancing CPU and memory across running VMs.",
-    systemsIdea:
-      "The scheduler repins vCPUs only when the load spread passes 5%, and memory moves in steps.",
-    whatIBuilt: "Both policies.",
-    tradeoff:
-      "Reacting fast balances load better, but if it reacts too often, the VMs thrash.",
+    tags: ["5% SPREAD", "RAM STEPS"],
+    name: "VM Resource Manager",
+    fullTitle: "vCPU Scheduler and Memory Coordinator",
+    artLines: ["VM Resource", "Manager"],
+    pitch:
+      "A libvirt hypervisor manager that balances vCPUs and RAM across live KVM virtual machines.",
+    hook: "libvirt KVM · 5% CPU spread & 85 MB RAM",
+    spec: {
+      overview:
+        "A hypervisor resource manager built with libvirt that dynamically balances virtual CPUs and memory allocations across running KVM virtual machines.",
+      approach:
+        "I tracked VMs by UUID, repinning a vCPU from the busiest to least busy host core only when per-core load spread passes 5% and the move narrows the gap. Memory balloons adjust in 85 MB hysteresis steps while preserving host and guest headroom.",
+      tradeoffs:
+        "Hysteresis thresholds and 85 MB steps stop VMs from thrashing or starving, though they deliberately leave small imbalances untouched.",
+      verified:
+        "I tested both policies across three multi-VM CPU workloads and single-VM, all-VM, and A/B memory contention runs.",
+    },
   },
   {
     ...aos,
     id: "aos-barriers",
-    tags: ["MCS TREE", "TOURNAMENT"] as const,
-    name: "Barrier synchronization",
-    pitch: "Making many threads and processes wait for each other efficiently.",
-    systemsIdea: "MCS tree and tournament barriers in OpenMP and MPI.",
-    whatIBuilt: "The barrier implementations.",
-    tradeoff:
-      "Tree-shaped barriers cut contention, but they add rounds of messages.",
+    tags: ["MCS TREE", "TOURNAMENT"],
+    name: "Barrier Sync",
+    fullTitle: "Barrier Synchronization",
+    artLines: ["Barrier", "Sync"],
+    pitch:
+      "Shared-memory and distributed barrier synchronization library benchmarked on PACE-ICE.",
+    hook: "OpenMP & MPI · 100k × 20 PACE-ICE trials",
+    spec: {
+      overview:
+        "A parallel barrier synchronization library coordinating OpenMP threads and MPI processes across shared-memory and distributed cluster nodes.",
+      approach:
+        "I built OpenMP centralized sense-reversal and 4-ary/binary MCS tree barriers, MPI dissemination (ceil(log2 P) rounds) and tournament barriers, and a combined MCS + dissemination barrier, fixing a 4+-thread local_sense deadlock.",
+      tradeoffs:
+        "Up to 12 threads, extra atomic flag writes let sense-reversal beat MCS despite lower contention; tournament also trails dissemination's single-phase rounds.",
+      verified:
+        "Measured on PACE-ICE over 100,000-iteration loops × 20 trials (omp_get_wtime(), MPI_Wtime()): dissemination beat tournament with ceil(log2 P) spikes at 3, 5, 7 processes, and combined beat standalone MPI above 2 threads/node.",
+    },
   },
   {
     ...aos,
     id: "aos-async-grpc",
-    tags: ["ROUND ROBIN", "DEADLINES"] as const,
-    name: "Async gRPC store",
-    pitch: "A store that fans requests out to backends without blocking.",
-    systemsIdea:
-      "An async gRPC server with a thread pool, round-robin dispatch and deadlines.",
-    whatIBuilt: "The thread pool and the async request handling.",
-    tradeoff:
-      "Deadlines keep one slow backend from hanging everyone, but slow requests just fail.",
+    tags: ["ROUND ROBIN", "DEADLINES"],
+    name: "Async gRPC Store",
+    fullTitle: "Async gRPC Store",
+    artLines: ["Async", "gRPC Store"],
+    pitch:
+      "An async multithreaded C++ gRPC storefront that fans price queries out to backend vendors.",
+    hook: "Async C++ gRPC · 1000 ms vendor deadlines",
+    spec: {
+      overview:
+        "An asynchronous multithreaded C++ gRPC storefront that accepts concurrent shopper product queries and gathers price bids from multiple backend vendors without blocking.",
+      approach:
+        "I paired a nonblocking gRPC server with a worker thread pool, round-robin vendor stub dispatch, and per-request fan-out using 1000 ms per-vendor deadlines so one slow backend cannot stall callers.",
+      tradeoffs:
+        "Enforcing a 1000 ms vendor cutoff keeps storefront responses timely under backend slowdowns, though a shopper may miss a cheaper bid that arrives late.",
+      verified:
+        "I traced completion-queue draining and expiration handling across concurrent requests to confirm late or failed vendor replies are omitted cleanly without hanging the caller.",
+    },
   },
   {
     ...aos,
     id: "aos-mapreduce",
-    tags: ["TASK STATE", "RPC RETRIES"] as const,
+    tags: ["TASK STATE", "RPC RETRIES"],
     name: "MapReduce",
+    fullTitle: "MapReduce",
+    artLines: ["MapReduce"],
     pitch:
-      "A distributed MapReduce framework, built from the most barebones skeleton.",
-    systemsIdea:
-      "A master tracks every task and resends failed RPCs to workers.",
-    whatIBuilt: "The master and the workers.",
-    tradeoff:
-      "Keeping every task addressable makes retries simple, but the master holds all the state.",
+      "A distributed C++ MapReduce framework built from a barebones skeleton over async gRPC.",
+    hook: "Async gRPC master-worker · custom sharding",
+    spec: {
+      overview:
+        "A distributed C++ MapReduce framework built from a barebones skeleton that splits input files into shards, runs parallel map jobs across workers, and regroups sorted key-value outputs in a reduce phase.",
+      approach:
+        "I designed the gRPC protocol, newline-aligned file sharding, hash-partitioned map/reduce workers, and a central master tracking READY, ASSIGNED, and DONE task states.",
+      tradeoffs:
+        "Centralized task vectors simplify tracking and retries, though the single master owns all scheduling state.",
+      verified:
+        "I traced non-OK RPC handling using task and worker IDs stored in call context so failed tasks reset cleanly; killed-worker recovery was designed in code rather than proved by a separate fault-injection test.",
+    },
   },
 ] as const;
 export type ProjectCard = (typeof projectDeck)[number];
-
-export const github = "https://github.com/DerekHertz";
-export const linkedin = "https://www.linkedin.com/in/derekhertzell/";

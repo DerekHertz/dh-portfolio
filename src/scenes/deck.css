@@ -5,9 +5,58 @@
   container-type: inline-size;
   width: 100%;
 }
-.project-heading {
-  --title-gap: 10cqw;
+.project-tabs {
+  grid-column: 1/-1;
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 4cqw;
+  background: #141832;
+  border-radius: 13px;
+  box-shadow:
+    inset 0 3px 6px #06091c,
+    0 1px 1px #fff9;
+}
+.project-tabs [role="tab"] {
+  min-height: var(--tap);
+  padding: 0.45em;
+  border-radius: 9px;
+  font: 650 clamp(12px, 3.15cqw, 20px)/1.15 var(--font-ui);
+  font-variation-settings: "wdth" 125;
+  text-wrap: balance;
+  color: #f1f9ff;
+}
+.project-tabs [aria-selected="true"] {
+  color: #0d2436;
+  background: linear-gradient(#e6fdff, var(--vfd));
+  box-shadow:
+    inset 0 1px 4px #2f778b,
+    0 0 8px #71ffff80;
+}
+.project-tabs [role="tab"]:focus-visible {
+  outline: 2px solid var(--lemon);
+  outline-offset: 1px;
+}
+.projects .project-heading .label {
+  justify-content: flex-start;
+  font-size: clamp(10px, 3.1cqw, 20px);
+  letter-spacing: 0.05em;
+  gap: 5px;
+}
+@container (max-width: 300px) {
+  .project-heading .label svg {
+    display: none;
+  }
+  .projects .project-heading .label {
+    letter-spacing: normal;
+  }
+}
+.project-heading {
+  --title-gap: 6cqw;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 6px;
   /* Reserve two full-size lines even when a long title needs smaller type. */
   grid-template-rows: auto 2lh;
   align-items: center;
@@ -17,6 +66,7 @@
   line-height: 0.98;
 }
 .projects .intro .orbit-title {
+  grid-column: 1 / -1;
   margin-block: 0;
   font-size: min(1em, calc(166cqw / var(--line-length)));
   line-height: inherit;
@@ -33,19 +83,36 @@
 }
 .projects .intro .tagline {
   max-width: none;
+  margin-bottom: 0.45em;
   font-size: clamp(15px, 4.15cqw, 30px);
 }
-.projects .tagline {
+.projects :is(.tagline, .front-hook) {
   display: grid;
+  align-items: center;
 }
-.projects .tagline span {
+.projects :is(.tagline, .front-hook) span {
   grid-area: 1/1;
 }
-.projects .tagline [aria-hidden="true"] {
+.projects :is(.tagline, .front-hook) [aria-hidden="true"] {
   visibility: hidden;
+}
+.front-hook {
+  font: 550 clamp(14px, 3.65cqw, 26px)/1.25 var(--font-body);
+  text-wrap: balance;
+  margin-bottom: 5%;
 }
 .projects .intro .jelly {
   min-width: 17em;
+}
+.work-index-link {
+  grid-area: 1 / 2;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  margin-block: -8px -12px;
+  font: 650 clamp(12px, 3.5cqw, 20px) var(--font-ui);
+  font-variation-settings: "wdth" 125;
+  text-underline-offset: 0.25em;
 }
 .deck {
   container-type: inline-size;
@@ -143,12 +210,10 @@
   font-weight: 840;
   font-variation-settings: "wdth" 121;
   letter-spacing: 0;
-  text-shadow:
-    0 3px #221732,
-    0 6px #362240;
+  text-shadow: 0 3px #221732;
 }
 .card-lettering text {
-  word-spacing: 0.18em;
+  word-spacing: 0.04em;
 }
 .card-face {
   /* Follow the inner edge of CardFrame's 529 × 816 recess. */
@@ -357,29 +422,35 @@
   translate: 0 3px;
 }
 @media (max-width: 700px) {
+  .project-tabs {
+    margin-bottom: 0;
+  }
   .deck {
     grid-row: 1;
     width: min(94vw, max(380px, 43svh), 430px);
     min-height: 362px;
-    margin: 6px 0 26px;
+    margin: 4px 0 8px;
     --fan-angle: 7deg;
   }
   .project-heading {
-    --title-gap: 12px;
-    font-size: 11cqw;
+    --title-gap: 6px;
+    font-size: 9.5cqw;
   }
   .projects:has(.hero[data-compact="true"]) .scene-content {
     min-height: 0;
   }
   .projects:has(.hero[data-compact="true"]) .foot {
-    padding-block: 4px;
+    padding-block: 2px;
   }
   .projects .intro .tagline {
-    margin-block: 5px 9px;
+    margin-block: 0;
     font-size: 14px;
   }
+  .front-hook {
+    margin-bottom: 3px;
+  }
   .projects .intro {
-    padding-block: 8px;
+    padding-block: 4px 0;
   }
   .paging {
     gap: 8px;
@@ -394,7 +465,7 @@
   .projects .intro {
     display: grid;
     grid-template-columns: 30% 1fr;
-    gap: 6px 8px;
+    gap: 4px 8px;
     align-items: center;
   }
   .projects .intro > [aria-live] {
@@ -420,7 +491,12 @@
 }
 @media (max-width: 365px) {
   .deck {
-    --fan-angle: 6deg;
+    --fan-angle: 3deg;
+  }
+}
+@media (min-width: 701px) and (max-width: 760px) {
+  .deck {
+    --fan-angle: 7deg;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -1,0 +1,87 @@
+@media screen {
+  .page.tabletop {
+    overflow: clip;
+  }
+  /* Pass the current satin/night plate through without a second layout box.
+     The seasonal veil and precipitation stay above the moving plate. */
+  .scene-stage {
+    display: contents;
+    background: inherit;
+    --framing: translate(0, 0) scale(1);
+  }
+  .scene-stage[data-focus="about"] {
+    --framing: translate(-8%, 5%) scale(1.28);
+  }
+  .scene-stage[data-focus="resume"] {
+    --framing: translate(-9%, -6%) scale(1.26);
+  }
+  .scene-stage[data-focus="projects"] {
+    --framing: translate(8%, -5%) scale(1.23);
+  }
+  .scene-stage[data-focus="contact"] {
+    --framing: translate(-5%, 0) scale(1.18);
+  }
+  .scene-plane {
+    position: absolute;
+    inset: 0;
+    z-index: -3;
+    pointer-events: none;
+    background: inherit;
+    transform: var(--framing);
+  }
+  .scene-content {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+  }
+}
+@media screen and (max-width: 700px) {
+  /* Reserve the same space for the notes, longest résumé section and deck. */
+  .scene-content {
+    min-height: clamp(760px, 590px + 45vw, 910px);
+  }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .scene-plane {
+    transition: transform 560ms cubic-bezier(0.22, 0.7, 0.18, 1);
+  }
+  /* Snapshot only the foreground. The desk, weather, nav and footer stay live. */
+  :root {
+    view-transition-name: none;
+  }
+  .scene-content {
+    view-transition-name: foreground;
+  }
+  .scene-content :is(.desk-camera, .roll-camera) {
+    view-transition-name: camera;
+  }
+  .scene-content :is(.desk-disk, .resume-disk) {
+    view-transition-name: floppy;
+  }
+  .scene-content :is(.project-fan, .deck) {
+    view-transition-name: cards;
+  }
+  ::view-transition-group(*) {
+    animation-duration: 500ms;
+    animation-timing-function: cubic-bezier(0.22, 0.7, 0.18, 1);
+  }
+  ::view-transition-group(foreground) {
+    animation-duration: 280ms;
+  }
+  ::view-transition {
+    pointer-events: none;
+  }
+  .scene-content .phone {
+    transform-origin: 70% 50%;
+    transition: transform 500ms ease-out;
+    @starting-style {
+      transform: scale(0.82);
+    }
+  }
+}
+@media print {
+  .scene-plane {
+    display: none;
+  }
+}

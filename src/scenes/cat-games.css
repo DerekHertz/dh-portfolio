@@ -1,0 +1,209 @@
+.lcd[data-game="kneader"] {
+  background: #ffecb7;
+}
+.lcd[data-game="guard"] {
+  background: #06110e;
+}
+.lcd:is([data-game="kneader"], [data-game="guard"]) .runner-hud {
+  font-size: 6.5cqw;
+  height: 24%;
+  padding-block: 3.5cqw 1cqw;
+}
+.lcd[data-game="kneader"] .runner-hud,
+.bakery .runner-track {
+  background: #462034;
+  border-color: #ffd283;
+}
+.bakery .runner-track {
+  padding-right: 6%;
+  font-size: 7cqw;
+  color: #fff3be;
+}
+.bakery .runner-track i {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 1.5cqw;
+  background: #ffab43;
+}
+.kitchen {
+  position: absolute;
+  top: 24%;
+  left: 0;
+  height: 56%;
+  width: 100%;
+}
+.baker {
+  position: absolute;
+  width: 34%;
+  top: 32%;
+  left: 55%;
+}
+.baker .cat-paw {
+  animation: none;
+}
+.baker[data-paw="2"] .cat-paw {
+  transform: translateY(3px);
+}
+.baker[data-paw="0"] {
+  scale: -1 1;
+}
+.dough {
+  position: absolute;
+  width: 36%;
+  bottom: 31%;
+  left: 54%;
+}
+.bakes {
+  position: absolute;
+  top: 24%;
+  right: 0;
+  width: 56%;
+  padding: 1cqw 4cqw 1cqw 2cqw;
+  display: flex;
+  justify-content: space-between;
+  color: #49202e;
+  background: #fff4cb;
+  font-size: 6.5cqw;
+}
+.bakes span:first-child {
+  color: #b40a38;
+  font: bold 9cqw/0.85 sans-serif;
+}
+.proof {
+  position: absolute;
+  left: 5%;
+  width: 90%;
+  bottom: 21.5%;
+  height: 9%;
+  background: #794243;
+  border: 1.5cqw solid #34182b;
+}
+.proof div {
+  background: #ffbb35;
+  height: 100%;
+}
+.proof i,
+.proof b {
+  position: absolute;
+  inset-block: 0;
+}
+.proof i {
+  background: linear-gradient(
+    to right,
+    #29e39b 35%,
+    #d2ff9f 35% 65%,
+    #29e39b 65%
+  );
+}
+.proof b {
+  background: white;
+  width: 3cqw;
+  translate: -50% 0;
+  inset-block: -1cqw;
+  box-shadow: 0 0 0 1cqw #311d34;
+}
+.lcd[data-game="guard"] .runner-hud,
+.terminal .runner-track {
+  background: #0c2830;
+  border-color: #56ffb5;
+}
+.code-rain {
+  position: absolute;
+  inset: 24% 0 20%;
+  overflow: hidden;
+  display: flex;
+  justify-content: space-around;
+  background:
+    repeating-linear-gradient(90deg, #3ad48812 0 1px, transparent 1px 4cqw),
+    repeating-linear-gradient(#3ad48812 0 1px, transparent 1px 4cqw);
+}
+.code-rain span {
+  font-size: 5cqw;
+  line-height: 6cqw;
+  width: 1em;
+  height: max-content;
+  word-break: break-all;
+  color: #25df86;
+  opacity: 0.38;
+}
+.code-rain span:nth-child(3n) {
+  color: #3dfcff;
+  opacity: 0.44;
+}
+.code-rain span:nth-child(even) {
+  margin-top: -4cqw;
+  opacity: 0.24;
+}
+.drops {
+  position: absolute;
+  inset: 25% 0 43%;
+}
+.drops svg {
+  position: absolute;
+  width: 15%;
+  translate: -50% 0;
+  filter: drop-shadow(0 1cqw #040e17) drop-shadow(0 0 1.5cqw #000);
+}
+.guard-line {
+  position: absolute;
+  inset: 70% 0 20%;
+  display: flex;
+  border-top: 1.5cqw solid #74ffbf;
+  background: #0e4438;
+  color: #adffdf;
+  font: bold 8cqw/1 sans-serif;
+}
+.guard-line span {
+  flex: 1;
+}
+.runner .guard-lane {
+  width: calc(100% / 3);
+  height: 56%;
+  top: 24%;
+  border-radius: 0;
+}
+.guard-lane + .guard-lane {
+  border-left: 1cqw solid #66ffff69;
+}
+.guard-lane:active {
+  background: #9affff42;
+}
+.terminal .runner-track {
+  padding-right: 6%;
+  box-shadow: none;
+  border-top: 0;
+  font-size: 6.5cqw;
+  color: #91ffcf;
+  gap: 2cqw;
+}
+.terminal .pixel-cat {
+  width: 19cqw;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .oven-fire {
+    animation: oven-glow 0.8s steps(3) infinite alternate;
+  }
+  .loaf-steam {
+    animation: bakery-steam 1.6s steps(5) infinite;
+  }
+  .code-rain span {
+    animation: falling-bits linear infinite;
+  }
+}
+@keyframes bakery-steam {
+  to {
+    translate: 0 -6px;
+    opacity: 0;
+  }
+}
+@keyframes oven-glow {
+  to {
+    fill: #ffab32;
+  }
+}
+@keyframes falling-bits {
+  from {
+    transform: translateY(-50%);
+  }
+}

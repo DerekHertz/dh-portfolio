@@ -1,0 +1,56 @@
+.desk-sample {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 35% 65%;
+  padding: 3% 3% 3% 6%;
+  aspect-ratio: 2.14;
+  container-type: inline-size;
+  border-radius: var(--bezel);
+  overflow: hidden;
+}
+.desk-sample .intro {
+  padding: 0;
+  text-align: left;
+}
+.desk-sample .intro .orbit-title {
+  font-size: 8.2cqw;
+  margin: 12% 0;
+}
+.desk-sample .intro .label {
+  justify-content: start;
+  margin: 0;
+  width: auto;
+  font-size: 1.73cqw;
+  gap: 1cqw;
+}
+.desk-sample .collection .device {
+  pointer-events: auto;
+  clip-path: polygon(
+    0 50%,
+    22% 5%,
+    55% 0,
+    82% 20%,
+    79% 44%,
+    100% 67%,
+    100% 100%,
+    0 100%
+  );
+}
+.desk-sample + .light-controls {
+  margin: 16px 0;
+  justify-content: space-around;
+}
+.desk-sample .intro .orbit-title span {
+  transform-origin: left;
+}
+@media (max-width: 540px) {
+  .desk-sample {
+    aspect-ratio: 1.6;
+  }
+  .desk-sample + .light-controls {
+    gap: 4px;
+  }
+  .desk-sample + .light-controls select {
+    font-size: 14px;
+  }
+}

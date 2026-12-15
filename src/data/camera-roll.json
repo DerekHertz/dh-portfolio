@@ -1,0 +1,14 @@
+[
+  {
+    "id": "board",
+    "title": "Cat circuit board",
+    "alt": "Macro view of the traces on the cat circuit board",
+    "kind": "board"
+  },
+  {
+    "id": "crew",
+    "title": "Momo, Gojo and Fuji",
+    "alt": "Momo, Gojo and Fuji plush portraits",
+    "kind": "crew"
+  }
+]

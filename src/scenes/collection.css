@@ -1,0 +1,139 @@
+.collection {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  aspect-ratio: 3/2;
+  container-type: inline-size;
+}
+.collection > * {
+  position: absolute;
+}
+.collection img {
+  width: 100%;
+  height: auto;
+}
+.collection > :is(.desk-camera, .desk-disk) {
+  transition: translate var(--settle) var(--spring);
+  filter: drop-shadow(0.16cqw 0.5cqw 0.35cqw #34192075)
+    drop-shadow(0.97cqw 1.87cqw 1.33cqw #42142461);
+}
+.desk-camera {
+  left: 55.7%;
+  top: 1.5%;
+  width: 36.67%;
+  rotate: 11deg;
+  border-radius: 14%;
+}
+.desk-camera::before {
+  z-index: 1;
+}
+.desk-lcd {
+  position: absolute;
+  inset: 35.8% 41.9% 17.3% 16.05%;
+  border-radius: 4%;
+  overflow: hidden;
+}
+.desk-lcd .photo-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.desk-disk {
+  left: 68.3%;
+  top: 50.5%;
+  width: 28.08%;
+  rotate: -6deg;
+  border-radius: 6%;
+}
+.collection .desk-disk {
+  filter: drop-shadow(0.08cqw 0.18cqw 0.17cqw #2406148c)
+    drop-shadow(0.35cqw 0.6cqw 0.58cqw #66152157);
+}
+.collection > :is(.desk-camera, .desk-disk)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+.desk-camera::after {
+  background:
+    radial-gradient(ellipse 24% 34% at 8% 83%, #41162583, transparent 80%),
+    radial-gradient(ellipse 14% 12% at 26% 95%, #4a182478, transparent);
+  clip-path: inset(10% 4% 4% 4% round 18%);
+}
+.desk-disk::after {
+  background: radial-gradient(
+    ellipse 45% 47% at 0% 64%,
+    #35101da6,
+    #5b232451 48%,
+    transparent 90%
+  );
+  clip-path: inset(3% 5% 3% 3% round 4%);
+}
+.collection .device {
+  width: 71.67%;
+  left: 3.33%;
+  top: 3%;
+  container-type: inline-size;
+  pointer-events: none;
+  isolation: isolate;
+}
+.collection .device > img {
+  filter: drop-shadow(0.25cqw 0.4cqw 0.28cqw #36172766)
+    drop-shadow(0.9cqw 1.67cqw 1.43cqw #35192966);
+}
+.collection .device button {
+  pointer-events: auto;
+}
+[data-light="night"] .collection > :is(.desk-camera, .cat-pcb),
+[data-light="night"] .collection .device > img {
+  filter: drop-shadow(0.17cqw 0.42cqw 0.4cqw #05012170)
+    drop-shadow(1cqw 1.66cqw 1.38cqw #07031c99);
+}
+[data-light="night"] .collection .desk-disk {
+  filter: drop-shadow(0.1cqw 0.28cqw 0.2cqw #05012190)
+    drop-shadow(0.33cqw 0.58cqw 0.73cqw #20072790);
+}
+.desk-camera:is(:hover, :focus-visible) {
+  translate: 1.4cqw -1.4cqw;
+}
+.desk-disk:is(:hover, :focus-visible) {
+  translate: 1.8cqw 1cqw;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .collection > :is(.desk-camera, .desk-disk)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    mask: var(--object-mask) center / 100% 100%;
+    background: linear-gradient(
+        110deg,
+        transparent 41%,
+        #fff3 46%,
+        #fffd 48%,
+        #e2f6ff66 49%,
+        transparent 51%,
+        #fff5 54%,
+        transparent 59%
+      )
+      right / 320% 100% no-repeat;
+  }
+  .desk-camera {
+    --object-mask: url(/art/camera.webp);
+  }
+  .desk-disk {
+    --object-mask: url(/art/floppy.webp);
+  }
+  .collection
+    > :is(.desk-camera, .desk-disk):is(:hover, :focus-visible)::before {
+    animation: reflect 0.74s ease-out;
+  }
+  @keyframes reflect {
+    to {
+      background-position: left;
+    }
+  }
+}

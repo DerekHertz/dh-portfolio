@@ -1,0 +1,67 @@
+.optical-light,
+.optical-light canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* The inherited CSS plate and seasonal veils also cover setup and context loss. */
+.optical-light canvas:not([data-ready]) {
+  visibility: hidden;
+}
+.tabletop:has(.optical-light canvas[data-ready])::before,
+.tabletop:has(.optical-light canvas[data-ready])::after {
+  content: none;
+}
+
+.tabletop .aperture .office {
+  filter: none;
+}
+.tabletop .resume-disk:is(:hover, :focus-visible) > img {
+  filter: drop-shadow(0.3cqw 0.7cqw 0.6cqw #380a1eaa);
+}
+
+/* Paint between the shell plate and the LCD, controls and moving charms. */
+.home .collection .device > img {
+  z-index: -1;
+}
+.home .collection .device::before,
+.home .cat-pcb::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  mask: var(--shell) center / 100% 100% no-repeat;
+  background: linear-gradient(
+    135deg,
+    transparent calc(var(--glint) - 1.4%),
+    #fff4d869 calc(var(--glint) - 0.45%),
+    #fffbeded var(--glint),
+    transparent calc(var(--glint) + 0.38%)
+  );
+}
+.home .collection .device::before {
+  /* Match the square pocket-shell plate and stop short of the chain. */
+  inset: -2.3% 12.5% auto 0;
+  aspect-ratio: 1;
+  clip-path: polygon(0 0, 43% 0, 43% 14%, 56% 21%, 73% 47%, 73% 100%, 0 100%);
+  --glint: 24%;
+}
+.home .cat-pcb::before {
+  --shell: url(/art/cat-pcb.webp);
+  --glint: 19%;
+}
+/* Trace the curved outer lips in plate coordinates, clear of the circuitry. */
+.home[data-light="night"] :is(.device, .cat-pcb)::before {
+  opacity: 0.72;
+}
+.home[data-light="night"] .collection .device::before {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 480' fill='none' stroke-linecap='round'%3E%3Cpath d='M7 321Q-1 224 96 121Q149 63 199 61' stroke='%2358afff' stroke-width='6'/%3E%3Cpath d='M10 291Q19 191 123 102' stroke='%23d3f4ff' stroke-width='2'/%3E%3Cpath d='M337 248C374 447 143 548 39 406' stroke='%23ff9867' stroke-width='5'/%3E%3Cpath d='M332 338Q289 465 169 471' stroke='%23fff9dd' stroke-width='2'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+.home[data-light="night"] .cat-pcb::before {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 794 848' fill='none' stroke-linecap='round'%3E%3Cpath d='M31 506C24 391 68 309 87 258C103 215 50 -118 264 86' stroke='%2358afff' stroke-width='16'/%3E%3Cpath d='M42 473Q52 372 92 281M104 219C94 65 123 14 187 54' stroke='%23d3f4ff' stroke-width='6'/%3E%3Cpath d='M542 75Q739 -88 705 237C703 263 776 342 769 516M766 467C769 735 492 913 216 776' stroke='%23ff9867' stroke-width='13'/%3E%3Cpath d='M755 495C748 668 594 808 437 807' stroke='%23fff9dd' stroke-width='5'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}

@@ -1,0 +1,99 @@
+.pixel-cat {
+  display: block;
+  overflow: visible;
+  --blink-speed: 4.2s;
+  --paws-speed: 1.8s;
+}
+.pixel-cat[data-cat="Gojo"] {
+  --blink-speed: 2.9s;
+  --paws-speed: 0.9s;
+}
+.pixel-cat[data-cat="Fuji"] {
+  --blink-speed: 3.5s;
+}
+.pixel-cat .cat-head {
+  animation: cat-breathe 3s steps(1) infinite;
+}
+.pixel-cat :is(.cat-eyes, .cat-blink) {
+  --open: 1;
+  --closed: 0;
+  opacity: var(--open);
+  animation: cat-blink var(--blink-speed) steps(1) infinite;
+}
+.pixel-cat .cat-blink {
+  --open: 0;
+  --closed: 1;
+}
+.pixel-cat .cat-paw {
+  animation: cat-tap var(--paws-speed) steps(1) infinite;
+}
+.pixel-cat[data-cat="Fuji"] .cat-mouth {
+  animation: cat-chatter 3s steps(1) infinite;
+}
+.pixel-cat[data-fed="true"] .cat-pose {
+  animation: cat-bounce 0.5s steps(1);
+}
+.pixel-cat[data-fed="true"] :is(.cat-eyes, .cat-blink) {
+  opacity: var(--closed);
+  animation-delay: 0.75s;
+}
+@keyframes cat-breathe {
+  45% {
+    transform: translateY(1px);
+  }
+  72% {
+    transform: none;
+  }
+}
+@keyframes cat-blink {
+  0%,
+  100% {
+    opacity: var(--open);
+  }
+  95% {
+    opacity: var(--closed);
+  }
+}
+@keyframes cat-tap {
+  15%,
+  36% {
+    transform: translateY(-1px);
+  }
+  23%,
+  45% {
+    transform: none;
+  }
+}
+@keyframes cat-chatter {
+  0%,
+  22%,
+  41% {
+    transform: scaleY(0.5);
+  }
+  12%,
+  30% {
+    transform: none;
+  }
+}
+@keyframes cat-bounce {
+  12% {
+    transform: translateY(-2px);
+  }
+  22% {
+    transform: translateY(-3px);
+  }
+  39% {
+    transform: translateY(-2px);
+  }
+  58% {
+    transform: none;
+  }
+  75% {
+    transform: translateY(-1px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pixel-cat g {
+    animation: none !important;
+  }
+}

@@ -1,0 +1,60 @@
+/* DH-2001 · shared materials and semantic roles */
+:root {
+  --lychee: #df265e;
+  --cherry: #a81244;
+  --cream: #fff8f3;
+  --ink: #2e1a40;
+  --midnight: #0b154b;
+  --berry: #2349d6;
+  --lemon: #ffe121;
+  --sky: #79d8ff;
+  --cyan: #79f2ff;
+  --mint: #8ef5ba;
+  --plum: #4a285a;
+  --rule: 1.5px solid var(--plum);
+  --offset: 3px 3px 0 rgba(74, 40, 90, 0.22);
+  --jade: #04634a;
+  --milk: #fff;
+
+  --font-ui: "Hubot Sans Variable", sans-serif;
+  --font-body: "Mona Sans Variable", sans-serif;
+  --font-mono: "Martian Mono Variable", monospace;
+  --font-pen: "Kalam", cursive;
+  --font-speed: "Racing Sans One", Impact, sans-serif;
+  --font-pixel: "Press Start 2P", monospace;
+  --font-label: "Michroma", sans-serif;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --gutter: clamp(16px, 3vw, 64px);
+  --pill: 100vmax;
+  --bezel: 24px;
+  --tap: 44px;
+  --quick: 130ms;
+  --settle: 380ms;
+  --spring: cubic-bezier(0.2, 1.45, 0.3, 1);
+  --edge: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  --surface: var(--cream);
+  --text: var(--ink);
+  --action: var(--lychee);
+  --on-action: var(--milk);
+  --focus: var(--berry);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --quick: 0s;
+    --settle: 0s;
+  }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

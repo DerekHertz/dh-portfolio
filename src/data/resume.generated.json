@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "person": {
+    "displayName": "Derek Hertzell",
+    "location": "Berkeley, CA",
+    "summary": "I build software for people who need to check the work their tools do for them.",
+    "profileIds": [
+      "github",
+      "linkedin"
+    ]
+  },
+  "experience": [
+    {
+      "id": "terray-process",
+      "employer": "Terray Therapeutics",
+      "role": "Process Engineer (Software Automation)",
+      "city": "Monrovia, CA",
+      "start": "2024-05",
+      "end": "2026-04",
+      "bullets": [
+        "Built Python computer vision pipelines (OpenCV, EasyOCR) and automated verification checks to catch barcode and microarray errors before high-throughput runs."
+      ]
+    },
+    {
+      "id": "terray-research",
+      "employer": "Terray Therapeutics",
+      "role": "Research Associate",
+      "city": "Monrovia, CA",
+      "start": "2022-09",
+      "end": "2024-05",
+      "bullets": [
+        "Shipped an internal production web app replacing paper post-experiment forms with a searchable digital record, alongside high-throughput screening."
+      ]
+    }
+  ],
+  "education": [
+    {
+      "id": "georgia-tech",
+      "institution": "Georgia Institute of Technology",
+      "degree": "M.S.",
+      "field": "Computer Science",
+      "concentration": "Computing Systems",
+      "start": "2026-01",
+      "status": "in-progress",
+      "expectedEnd": "2028-05",
+      "topics": [
+        "Computing Systems",
+        "OS, Distributed Systems & Networks"
+      ]
+    },
+    {
+      "id": "wgu",
+      "institution": "Western Governors University",
+      "degree": "B.S.",
+      "field": "Computer Science",
+      "start": "2025-01",
+      "status": "completed",
+      "end": "2025-12",
+      "topics": []
+    },
+    {
+      "id": "asu",
+      "institution": "Arizona State University",
+      "degree": "B.S.",
+      "field": "Biological Sciences",
+      "concentration": "Genetics, Cell & Developmental Biology",
+      "start": "2019-08",
+      "status": "completed",
+      "end": "2022-05",
+      "topics": []
+    }
+  ],
+  "projectIds": [
+    "rewind-rumble",
+    "after-class",
+    "under-wraps"
+  ],
+  "skillGroups": [
+    {
+      "label": "Languages",
+      "items": [
+        "TypeScript/JavaScript",
+        "Python",
+        "SQL",
+        "C",
+        "C++",
+        "Bash"
+      ]
+    },
+    {
+      "label": "Frontend",
+      "items": [
+        "React",
+        "Next.js"
+      ]
+    },
+    {
+      "label": "Backend & Data",
+      "items": [
+        "PostgreSQL",
+        "SQLite",
+        "FastAPI",
+        "Streamlit",
+        "Snowflake",
+        "OpenCV",
+        "pandas",
+        "NumPy",
+        "pytest"
+      ]
+    },
+    {
+      "label": "Infrastructure",
+      "items": [
+        "Docker",
+        "AWS (EC2)",
+        "Terraform",
+        "Git",
+        "GitHub Actions",
+        "Linux",
+        "gRPC",
+        "Protocol Buffers"
+      ]
+    },
+    {
+      "label": "AI Engineering",
+      "items": [
+        "Claude API",
+        "LLM evaluation & guardrails",
+        "Claude Code",
+        "Codex",
+        "multi-agent workflows"
+      ]
+    }
+  ],
+  "pdf": {
+    "href": "/resume/derek-hertzell.pdf",
+    "pageCount": 1,
+    "byteLength": 104267,
+    "sha256": "4da115113d20e6dfbf3694105dcfe27e7d6bb21861066016e16a04cc917047be"
+  }
+}

@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.cache/
+coverage/
+.env*
+.dev.vars
+.dev.vars.*
+.wrangler/
+wrangler.jsonc
+photos-inbox/
+!.env.example
+*.log
+.DS_Store
+*.tsbuildinfo
+.agents/*
+!.agents/skills/

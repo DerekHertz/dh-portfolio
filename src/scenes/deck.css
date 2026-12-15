@@ -1,0 +1,430 @@
+.projects {
+  overflow: clip;
+}
+.projects .intro {
+  container-type: inline-size;
+  width: 100%;
+}
+.project-heading {
+  --title-gap: 10cqw;
+  display: grid;
+  /* Reserve two full-size lines even when a long title needs smaller type. */
+  grid-template-rows: auto 2lh;
+  align-items: center;
+  row-gap: var(--title-gap);
+  margin-bottom: var(--title-gap);
+  font-size: 24cqw;
+  line-height: 0.98;
+}
+.projects .intro .orbit-title {
+  margin-block: 0;
+  font-size: min(1em, calc(166cqw / var(--line-length)));
+  line-height: inherit;
+}
+/* Keep the desk orbit below both lines, including the longest course names. */
+.project-heading .orbit-title:has(span + span) .orbit {
+  top: 100%;
+  height: 11%;
+}
+.project-heading .orbit-title:has(span + span) .orbit image {
+  transform-origin: center;
+  transform-box: fill-box;
+  scale: 0.55 5;
+}
+.projects .intro .tagline {
+  max-width: none;
+  font-size: clamp(15px, 4.15cqw, 30px);
+}
+.projects .tagline {
+  display: grid;
+}
+.projects .tagline span {
+  grid-area: 1/1;
+}
+.projects .tagline [aria-hidden="true"] {
+  visibility: hidden;
+}
+.projects .intro .jelly {
+  min-width: 17em;
+}
+.deck {
+  container-type: inline-size;
+  width: min(99%, max(390px, min(91svh, 110svh - 185px)));
+  aspect-ratio: 1.1;
+  justify-self: center;
+  position: relative;
+  touch-action: pan-y;
+}
+.trading-card {
+  --foil: #890d32;
+  --offset: 0;
+  position: absolute;
+  width: max(234px, 54%);
+  aspect-ratio: 529 / 816;
+  left: 50%;
+  translate: -50% 0;
+  transform-origin: 50% 89%;
+  transform: rotate(calc(var(--offset) * var(--fan-angle, 10deg)))
+    translateX(calc(var(--offset) * 4%)) scale(var(--scale, 1));
+  border-radius: 8% / 5.5%;
+  transition: transform 0.44s var(--spring);
+  perspective: 300cqw;
+  z-index: 3;
+  container-type: inline-size;
+}
+.trading-card[data-project="after-class"] {
+  --foil: #183688;
+}
+.trading-card[data-project="UnderWraps"] {
+  --foil: #085643;
+}
+.trading-card[data-project^="aos-"] {
+  --foil: #503275;
+}
+.trading-card[data-project^="gios-"] {
+  --foil: #83431f;
+}
+.trading-card[data-offset="-2"] {
+  --offset: -2;
+}
+.trading-card[data-offset="-1"] {
+  --offset: -1;
+}
+.trading-card[data-offset="1"] {
+  --offset: 1;
+}
+.trading-card[data-offset="2"] {
+  --offset: 2;
+}
+.trading-card:is([data-offset="1"], [data-offset="-1"]) {
+  z-index: 2;
+  --scale: 0.945;
+}
+.trading-card:is([data-offset="2"], [data-offset="-2"]) {
+  z-index: 1;
+  --scale: 0.89;
+}
+.card-turn {
+  height: 100%;
+  border-radius: inherit;
+  transform-style: preserve-3d;
+  transition:
+    transform 0.54s cubic-bezier(0.23, 0.67, 0.36, 1),
+    rotate 170ms ease-out;
+}
+.trading-card[data-back="true"] .card-turn {
+  transform: rotateY(180deg);
+}
+.card-front,
+.card-back {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  backface-visibility: hidden;
+  overflow: hidden;
+  color: #161936;
+  box-shadow:
+    0 1cqw 1.8cqw #30032975,
+    2cqw 4cqw 6cqw #21062842;
+}
+.card-art {
+  display: block;
+  font-family: var(--font-mono);
+  font-weight: 650;
+  letter-spacing: 0;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+.card-lettering {
+  font-family: var(--font-ui);
+  font-weight: 840;
+  font-variation-settings: "wdth" 121;
+  letter-spacing: 0;
+  text-shadow:
+    0 3px #221732,
+    0 6px #362240;
+}
+.card-lettering text {
+  word-spacing: 0.18em;
+}
+.card-face {
+  /* Follow the inner edge of CardFrame's 529 × 816 recess. */
+  position: absolute;
+  inset: calc(100% * 53 / 816) calc(100% * 42 / 529) calc(100% * 69 / 816);
+  display: flex;
+  flex-direction: column;
+  background:
+    linear-gradient(132deg, #fff3, transparent 22%, #10032344 70%, #fff3),
+    var(--foil);
+  padding: 2cqw;
+  border-radius: calc(100cqw * 24 / 529);
+  box-shadow: inset 0 0 0 0.55cqw #fff7;
+}
+.card-title {
+  text-align: center;
+  font: italic 850 8.2cqw/1.08 var(--font-ui);
+  font-variation-settings: "wdth" 116;
+  letter-spacing: -0.045em;
+  word-spacing: 0.1em;
+  color: white;
+  text-shadow: 0 0.75cqw #221237;
+  padding: 2cqw 0 3cqw;
+}
+[data-kind="coursework"] .card-title {
+  font-size: 6.35cqw;
+  text-wrap: balance;
+}
+.serial {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: linear-gradient(125deg, #e5faff, #fff4dc, #fccfd7, #dbfbff);
+  border-radius: 2.2cqw;
+  padding: 1.5cqw 2.5cqw;
+  font: 600 4.35cqw/1.4 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.card-front::after {
+  content: "";
+  position: absolute;
+  inset: 1%;
+  border-radius: inherit;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background:
+    conic-gradient(
+        from 38deg,
+        #fffe 0deg 52deg,
+        #39ecff99 52deg 104deg,
+        transparent 104deg 180deg,
+        #ff78dc99 180deg 232deg,
+        #ffe89399 232deg 284deg,
+        transparent 284deg
+      )
+      0 0 / 7cqw 9cqw,
+    linear-gradient(125deg, #48eaff99, #ffd08199, #ce67ff99, #53ffcd99);
+  mask: linear-gradient(
+      115deg,
+      transparent 34%,
+      #0006 42%,
+      #000 44%,
+      #0003 46%,
+      #0009 51%,
+      transparent 59%
+    )
+    var(--beam, 10%) 50%/235% 100%;
+  opacity: 0.12;
+  transition: opacity var(--quick);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .trading-card[data-offset="0"][data-back="false"]:hover .card-turn {
+    rotate: x var(--tilt, 0deg);
+  }
+  .card-front:hover::after {
+    opacity: 0.36;
+  }
+}
+.card-back {
+  transform: rotateY(180deg);
+  --focus: var(--berry);
+  --flip-size: max(44px, 13cqw);
+}
+.card-back .serial {
+  padding-right: var(--flip-size);
+  min-height: var(--flip-size);
+}
+.flip-back {
+  position: absolute;
+  right: 2cqw;
+  top: 2cqw;
+  width: var(--flip-size);
+  background: var(--brush), linear-gradient(115deg, #fff8ed, #f6f8ff, #bee6ff);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  font-size: 7cqw;
+  border-radius: 50%;
+}
+.flip-back:hover svg {
+  rotate: -30deg;
+}
+.flip-back:focus-visible {
+  outline-offset: -4px;
+  box-shadow: none;
+}
+.card-print {
+  min-height: 0;
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1.12fr;
+  grid-template-rows: 1fr auto;
+  gap: max(8px, 2.2cqw);
+  padding: 3cqw;
+  border-radius: 3cqw;
+  background:
+    radial-gradient(#18276516 0.35cqw, transparent 0.45cqw) 0 0/2cqw 2cqw,
+    linear-gradient(125deg, #fff9ee, #ddf4ff);
+}
+.card-print p {
+  margin-block: auto;
+  padding-bottom: 0.16em;
+  font: 580 5.1cqw/1.2 var(--font-body);
+}
+[data-kind="coursework"] .card-print p {
+  font-size: max(12px, 4.5cqw);
+  line-height: 1.2;
+  text-align: left;
+}
+[data-kind="coursework"] .serial {
+  font-size: 4cqw;
+  white-space: nowrap;
+}
+.card-print :is(a, .spec-key) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1.25cqw;
+  min-height: max(44px, 18cqw);
+  min-width: 0;
+  padding-inline: 1.4cqw;
+  color: var(--ruby);
+  background: var(--brush), linear-gradient(115deg, #fff8ed, #f6f8ff, #bee6ff);
+  border: max(1.5px, 0.6cqw) solid var(--ruby);
+  box-shadow: 0 0.8cqw var(--ruby);
+  border-radius: 3cqw;
+  text-decoration: none;
+  text-align: left;
+  font: 700 4.6cqw/1.15 var(--font-ui);
+  font-variation-settings: "wdth" 125;
+  letter-spacing: -0.02em;
+}
+[data-kind="product"] .card-print {
+  grid-template-columns: 1.42fr 1fr;
+  grid-template-rows: minmax(0, 1fr) auto auto auto;
+}
+.card-demo,
+.card-print p,
+[data-kind="product"] .card-print .spec-key {
+  grid-column: 1/-1;
+}
+.card-demo {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  background: #171736;
+  border: 0.8cqw solid #171736;
+  border-radius: 2cqw;
+  box-shadow:
+    0 0 0 0.45cqw #929bc4,
+    0 0.6cqw white;
+}
+[data-kind="product"] .card-print .spec-key {
+  padding-inline: 2cqw;
+  font-size: 5cqw;
+}
+.card-print a:first-of-type {
+  background: var(--ruby);
+  color: white;
+}
+.card-print :is(a, .spec-key):hover {
+  text-decoration: underline;
+}
+.paging {
+  display: flex;
+  gap: 14px;
+  margin-top: clamp(18px, 2vw, 40px);
+}
+.paging button {
+  width: clamp(46px, 5vw, 80px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  font-size: clamp(20px, 2vw, 34px);
+  flex: none;
+}
+.paging .spec-key {
+  flex: 0 1 auto;
+}
+.paging button:hover {
+  filter: brightness(1.06);
+}
+.paging button:active {
+  translate: 0 3px;
+}
+@media (max-width: 700px) {
+  .deck {
+    grid-row: 1;
+    width: min(94vw, max(380px, 43svh), 430px);
+    min-height: 362px;
+    margin: 6px 0 26px;
+    --fan-angle: 7deg;
+  }
+  .project-heading {
+    --title-gap: 12px;
+    font-size: 11cqw;
+  }
+  .projects:has(.hero[data-compact="true"]) .scene-content {
+    min-height: 0;
+  }
+  .projects:has(.hero[data-compact="true"]) .foot {
+    padding-block: 4px;
+  }
+  .projects .intro .tagline {
+    margin-block: 5px 9px;
+    font-size: 14px;
+  }
+  .projects .intro {
+    padding-block: 8px;
+  }
+  .paging {
+    gap: 8px;
+    margin-top: 10px;
+    justify-content: center;
+  }
+  .projects .intro .jelly {
+    padding: 0.9em 1.5em;
+  }
+}
+@media (min-width: 360px) and (max-width: 700px) {
+  .projects .intro {
+    display: grid;
+    grid-template-columns: 30% 1fr;
+    gap: 6px 8px;
+    align-items: center;
+  }
+  .projects .intro > [aria-live] {
+    grid-column: 1/-1;
+  }
+  .projects .intro .jelly {
+    min-width: 0;
+    padding: 0.5em;
+    gap: 0.35em;
+    font-size: 11px;
+    letter-spacing: 0.02em;
+    height: 46px;
+  }
+  .projects .paging {
+    margin: 0;
+    gap: 6px;
+  }
+  .projects .paging .spec-key {
+    font-size: 12px;
+    padding: 0 5px;
+    flex: 1;
+  }
+}
+@media (max-width: 365px) {
+  .deck {
+    --fan-angle: 6deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-front::after {
+    display: none;
+  }
+}

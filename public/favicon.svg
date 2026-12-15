@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 54">
+  <title>DH</title>
+  <g fill="#2e1a40">
+    <path d="M22 16 36 2Q39-1 41 3L48 15 38 8ZM58 15 76 2Q80-1 80 4L81 16 75 8Z"/>
+    <path d="M24 30C-12 44 0 57 63 42 4 55-10 46 24 30"/>
+  </g>
+  <g fill="#df265e">
+    <path fill-rule="evenodd" d="M29 18H45Q61 18 52 32T31 44H15ZM38 23 29 39H32Q37 39 41 31T41 23Z"/>
+    <path d="M61 18H72L67 28H76L81 18H92L78 44H67L73 33H64L58 44H47Z"/>
+  </g>
+</svg>

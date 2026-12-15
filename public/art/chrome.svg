@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="metal" x2=".22" y2="1">
+      <stop stop-color="#4c3444"/><stop offset=".18" stop-color="#fff7df"/>
+      <stop offset=".33" stop-color="#a49cb6"/><stop offset=".4" stop-color="white"/>
+      <stop offset=".49" stop-color="#f2faff"/><stop offset=".51" stop-color="#251c37"/>
+      <stop offset=".58" stop-color="#604054"/><stop offset=".72" stop-color="#edd0be"/>
+      <stop offset=".83" stop-color="white"/><stop offset="1" stop-color="#5f455b"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2=".2">
+      <stop stop-color="white"/><stop offset=".37" stop-color="#566681"/>
+      <stop offset=".48" stop-color="#19142a"/><stop offset=".53" stop-color="#fff"/>
+      <stop offset=".73" stop-color="#8d8daa"/><stop offset="1" stop-color="white"/>
+    </linearGradient>
+    <path id="burst" d="M50 1 C55 39 60 44 99 50 C60 55 55 60 50 99 C45 60 40 55 1 50 C40 44 45 39 50 1Z"/>
+  </defs>
+  <use href="#burst" stroke="#654351" stroke-width="1.7" stroke-linejoin="round" fill="url(#edge)"/>
+  <use href="#burst" transform="translate(50 50) scale(.9) translate(-50 -50)" fill="url(#metal)" stroke="white"/>
+  <path d="M50 9 Q49 43 40 48 Q49 46 50 90 Q55 50 61 50 Q52 47 50 9" fill="url(#edge)" opacity=".85"/>
+  <path d="M37 44 Q45 42 47 29 Q49 43 37 44" fill="white"/>
+</svg>

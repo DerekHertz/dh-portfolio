@@ -1,0 +1,15 @@
+{
+  "testGlobs": {
+    "js": [
+      "**/*.{test,spec}.{js,jsx,ts,tsx,mjs,cjs,mts,cts}",
+      "**/__tests__/**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}",
+      "verification/draft.mjs"
+    ]
+  },
+  "sourceRoots": ["src", "tests", "verification"],
+  "exclude": ["node_modules", ".git", ".agents", ".cache", "dist", "coverage"],
+  "allowMarker": "staleness-allow:",
+  "ratioThreshold": 5,
+  "minAddedLines": 40,
+  "rustInlineTests": false
+}

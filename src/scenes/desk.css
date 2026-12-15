@@ -1,0 +1,223 @@
+.tabletop {
+  position: relative;
+  isolation: isolate;
+  background: var(--cream) url(/art/satin.webp) center / 100% 100% no-repeat;
+  --angle: 112deg;
+  --shadow: #79bcff;
+  --light: #fffcca;
+  --tint: #99c2ff;
+  --blend: 0.33;
+}
+.page.tabletop {
+  display: flex;
+  flex-direction: column;
+}
+.tabletop[data-season="Spring"] {
+  --angle: 132deg;
+  --shadow: #b4c8cb;
+  --light: #fff4b7;
+  --tint: #edafcf;
+  --blend: 0.5;
+}
+.tabletop[data-season="Fall"] {
+  --angle: 144deg;
+  --shadow: #bd8e82;
+  --light: #ffb044;
+  --tint: #f48a52;
+  --blend: 0.58;
+}
+.tabletop[data-season="Winter"] {
+  --angle: 110deg;
+  --shadow: #699bd1;
+  --light: #ffd4ad;
+  --tint: #a5c4ed;
+  --blend: 0.8;
+}
+.tabletop::before,
+.tabletop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  border-radius: inherit;
+}
+.tabletop::before {
+  background:
+    linear-gradient(var(--angle), var(--shadow), transparent 60%),
+    radial-gradient(ellipse at 37% 102%, var(--tint), transparent 67%),
+    radial-gradient(ellipse at 100% 45%, var(--light), transparent 53%);
+  mix-blend-mode: color;
+  opacity: var(--blend);
+}
+.tabletop::after {
+  z-index: -1;
+  background:
+    var(--veil, linear-gradient(transparent, transparent)),
+    var(--frost, linear-gradient(transparent, transparent));
+}
+.tabletop[data-season="Winter"] {
+  --frost:
+    radial-gradient(ellipse at top right, #f6ffffbd, transparent 19%),
+    radial-gradient(ellipse at bottom left, #deffffaa, transparent 18%);
+}
+.tabletop[data-sky="partly cloudy"] {
+  --veil: linear-gradient(155deg, #e8e7ff32, transparent 65%);
+}
+.tabletop[data-sky="overcast"] {
+  --veil: linear-gradient(150deg, #dae1f376, #ccd9ef62);
+}
+.tabletop[data-sky="fog"] {
+  --veil: linear-gradient(
+    158deg,
+    #bbd4dda8,
+    #dfedee74 44%,
+    #e2e0d929 75%,
+    #fff7e687
+  );
+}
+.tabletop[data-sky="fog"]::after {
+  backdrop-filter: blur(3px);
+}
+/* Static rain and snow in the central opening of the fallback plate. */
+.tabletop:is([data-sky="rain"], [data-sky="snow"])::after {
+  clip-path: polygon(10% 0, 27% 0, 27% 29%, 10% 18%);
+  background:
+    radial-gradient(ellipse 2px 4px at 14% 9%, #f4ffffcc, transparent),
+    radial-gradient(ellipse 3px 6px at 23% 16%, #ecffffca, transparent),
+    radial-gradient(ellipse 2px 5px at 19% 5%, #efffffb0, transparent),
+    linear-gradient(#68adf83b, transparent 32%);
+}
+.tabletop[data-sky="snow"]::after {
+  background: radial-gradient(circle at 45% 36%, #495f9088, transparent 4px) 0
+    0/51px 73px;
+}
+.tabletop[data-light="night"] {
+  background-color: #151634;
+  background-image: url(/art/night.webp);
+  --blend: 0.17;
+  --frost: linear-gradient(transparent, transparent);
+  color: #fff6ff;
+  --focus: var(--lemon);
+}
+.tabletop[data-light="night"][data-sky="fog"] {
+  --veil: linear-gradient(155deg, #8293bc97, #c3d1f633, #b9968c66);
+}
+.tabletop[data-light="night"][data-sky="overcast"] {
+  --veil: linear-gradient(#37386077, #202c6b26);
+}
+@media (max-aspect-ratio: 1/1) {
+  .page.tabletop:not([data-sky="rain"], [data-sky="snow"]) {
+    background-size: auto 100%;
+    background-position: 30% center;
+  }
+}
+.page[data-light="night"] :is(.brand, .label svg, .level svg) {
+  color: #ff6499;
+}
+.page[data-light="night"] :is(.nav, .socials, .weather-key, .level) {
+  text-shadow: 0 2px 3px #261447;
+}
+.page[data-light="night"] .orbit-title span {
+  text-shadow: 0 0 0.18em #ffab8077;
+}
+.intro .orbit-title {
+  position: relative;
+  width: fit-content;
+  margin: 10% 0 10%;
+  font: 400 clamp(50px, 9vw, 176px)/0.83 var(--font-speed);
+  letter-spacing: 0.005em;
+}
+.orbit-title span {
+  display: block;
+  position: relative;
+  transform-origin: left;
+  transform: skewX(-6deg);
+}
+.orbit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 1px 1px #400a1230);
+}
+.orbit-title .orbit {
+  inset: -16% -5%;
+  width: 111%;
+  height: 132%;
+}
+
+.projects .intro,
+.contact .intro {
+  padding-block: 16px;
+  min-width: 0;
+}
+.projects .tagline {
+  max-width: 25ch;
+}
+
+@media (max-width: 700px) {
+  .intro .orbit-title {
+    margin: 18px auto;
+    font-size: clamp(52px, 15vw, 83px);
+  }
+  .orbit-title span {
+    transform-origin: center;
+  }
+  .projects .intro .tagline,
+  .contact .intro .tagline {
+    max-width: 32ch;
+    margin: 14px auto 18px;
+  }
+  .page[data-light="night"]::after {
+    opacity: 0.75;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .orbit image {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: catch-light 8s ease-in-out infinite;
+  }
+  @keyframes catch-light {
+    0%,
+    13%,
+    100% {
+      scale: 1;
+    }
+    6% {
+      filter: brightness(1.7);
+      scale: 1.18;
+      rotate: 12deg;
+    }
+  }
+  .tabletop .intro,
+  .tabletop .story {
+    animation: ink-in 0.4s ease-out;
+  }
+  @keyframes ink-in {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+.window-content .light-controls select {
+  background: #e8f6ff;
+  color: #101830;
+  color-scheme: light;
+  border: 1px solid #5c6d84;
+  box-shadow:
+    inset 0 1px 3px #2f385344,
+    0 1px #fff9;
+  border-radius: 7px;
+  padding: 0 6px;
+}
+.window-content .light-controls label {
+  gap: 5px;
+  flex: auto;
+}
+.window-content .weather-mode button {
+  padding-inline: 14px;
+}

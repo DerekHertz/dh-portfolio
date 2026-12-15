@@ -1,0 +1,49 @@
+{
+  "name": "dh-2001",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "export:public": "node scripts/export-public-snapshot.mjs",
+    "build": "npm run check && vite build && node scripts/prepare-sites-build.mjs",
+    "preview": "vite preview",
+    "sync:photos": "node scripts/sync-photos.mjs",
+    "test:motion": "node --test tests/motion.test.mjs",
+    "test:sites": "node --test tests/sites-worker.test.mjs",
+    "check": "tsc --noEmit",
+    "test": "vitest run src",
+    "format": "prettier --write src",
+    "verify:formal": "node verification/draft.mjs",
+    "merge-gate": "node scripts/merge-gate.mjs",
+    "verify": "npm run verify:formal && npm run build && npm test && npm run test:sites"
+  },
+  "dependencies": {
+    "@fontsource-variable/hubot-sans": "^5.3.1",
+    "@fontsource-variable/martian-mono": "^5.3.1",
+    "@fontsource-variable/mona-sans": "^5.3.1",
+    "@fontsource/kalam": "^5.3.1",
+    "@fontsource/michroma": "^5.3.1",
+    "@fontsource/press-start-2p": "^5.3.1",
+    "@fontsource/racing-sans-one": "^5.3.1",
+    "@phosphor-icons/react": "^2.1.10",
+    "@vitejs/plugin-react": "5.0.4",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "vite": "6.4.2"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "jsdom": "^31.2.0",
+    "playwright": "1.62.1",
+    "prettier": "^3.10.2",
+    "sharp": "^0.35.6",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

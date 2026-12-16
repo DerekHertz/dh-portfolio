@@ -73,6 +73,7 @@ it("ships the two-color vector mark and a metadata-free PNG", async () => {
 it("advertises the desk and static Work Index to crawlers", () => {
   expect(read("public/robots.txt").trim().split(/\r?\n/)).toEqual([
     "User-agent: *",
+    "Content-Signal: search=yes, ai-input=yes, ai-train=no",
     "Allow: /",
     "Sitemap: " + site + "sitemap.xml",
   ]);

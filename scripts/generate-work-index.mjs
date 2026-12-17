@@ -148,7 +148,7 @@ export function renderWorkIndexHtml(font = devFont) {
     <p>I build AI and full-stack products, with a systems engineer’s eye for what can break.</p>
     <div class="links">
       ${link("/", "Interactive Desk")}
-      ${link(resume.pdf.href, "Résumé PDF")}
+      ${link(resume.pdf.href, "Resume PDF")}
       ${link("mailto:" + email, email)}
       ${link(github, "GitHub")}
       ${link(linkedin, "LinkedIn")}

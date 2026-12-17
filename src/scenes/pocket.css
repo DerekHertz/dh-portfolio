@@ -83,7 +83,11 @@
     drop-shadow(0 0 11px #b68bff91);
 }
 
+.play-stage {
+  display: contents;
+}
 .home .collection .device {
+  position: absolute;
   aspect-ratio: 1350 / 1165;
   --shell: url(/art/pocket-shell.webp);
 }
@@ -484,4 +488,42 @@
     scale: 1;
     rotate: 24deg;
   }
+}
+
+.scene-content:has(.play-stage[aria-modal]) {
+  view-transition-name: none;
+}
+.collection:has(.play-stage[aria-modal]) {
+  z-index: 4;
+}
+.collection .play-stage[aria-modal] {
+  position: fixed;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  touch-action: pinch-zoom;
+  z-index: 3;
+  backdrop-filter: blur(10px);
+  background: #dcf3ffbf;
+}
+[data-light="night"] .collection .play-stage[aria-modal] {
+  background: #0b1238cc;
+}
+.play-stage[aria-modal] .device {
+  width: clamp(465px, min(162vw, 125dvh), 930px);
+  left: 50%;
+  top: 50%;
+  translate: -31.5% -51.5%;
+  transform-origin: 31.5% 51.5%;
+  rotate: -6deg;
+}
+.play-stage[aria-modal] .charm {
+  display: none;
+}
+.play-stage[aria-modal] .lcd {
+  transform: translate(-50%, -50%) rotate(6deg);
+}
+.play-stage[aria-modal] .key {
+  min-width: 44px;
 }

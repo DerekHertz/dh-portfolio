@@ -44,7 +44,7 @@ export const initialDough = {
 export type Dough = typeof initialDough;
 
 export function beatMs(dough: Dough) {
-  return Math.max(650, 1600 - dough.loaves * 80);
+  return Math.max(1100, 2400 - dough.loaves * 60);
 }
 
 // Four strokes bring the dough to the baking zone. It keeps rising until folded.
@@ -54,7 +54,7 @@ export function rise(dough: Dough) {
     (dough.strokes === 4 ? (20 * dough.elapsed) / beatMs(dough) : 0)
   );
 }
-export const sweetSpot = [80, 94] as const;
+export const sweetSpot = [80, 97] as const;
 export function promptLane(dough: Dough): Lane {
   if (dough.strokes === 4) return 1;
   return dough.strokes % 2 ? 2 : 0;
@@ -80,7 +80,7 @@ export function knead(dough: Dough, lane: Lane): Dough {
       elapsed: 0,
       strokes: 0,
       loaves: dough.loaves + 1,
-      score: dough.score + (Math.abs(rise(dough) - 87) <= 2 ? 100 : 80),
+      score: dough.score + (Math.abs(rise(dough) - 88) <= 4 ? 100 : 80),
     };
   }
   return {
@@ -96,6 +96,9 @@ export const initialGuard = {
   game: "guard" as const,
   score: 0,
   over: false,
+  lastLane: 1 as Lane,
+  facing: 1 as 1 | -1,
+  swats: 0,
   next: 1500,
   spawned: 1,
   items: [{ id: 0, lane: 0, kind: "bug", progress: 0 }] as Drop[],
@@ -107,6 +110,9 @@ export type CatGame = Dough | Guard;
 export function swat(guard: Guard, lane: Lane): Guard {
   if (guard.over) return lane === 1 ? initialGuard : guard;
   const target = guard.items.find((item) => item.lane === lane);
+  const facing: 1 | -1 =
+    lane < guard.lastLane ? 1 : lane > guard.lastLane ? -1 : guard.facing;
+  guard = { ...guard, lastLane: lane, facing, swats: guard.swats + 1 };
   if (!target) return guard;
   if (target.kind === "check") return { ...guard, over: true };
   return {
@@ -146,7 +152,13 @@ function dropItems(guard: Guard): Guard {
     spawned++;
     next += 1500;
   }
-  return { ...guard, items, next, spawned, score };
+  return {
+    ...guard,
+    items,
+    next,
+    spawned,
+    score,
+  };
 }
 
 export function advanceCatGame(game: CatGame, steps: number): CatGame {
@@ -155,8 +167,8 @@ export function advanceCatGame(game: CatGame, steps: number): CatGame {
       game = dropItems(game);
     } else {
       game = { ...game, elapsed: game.elapsed + stepMs };
-      if (rise(game) >= 100) game = { ...game, over: true };
-      else if (game.elapsed >= 2 * beatMs(game)) game = miss(game);
+      if (rise(game) >= 100 || game.elapsed >= 2 * beatMs(game))
+        game = miss(game);
     }
   }
   return game;

@@ -20,7 +20,7 @@ const buildNotes = [
     title: "Verification Design",
     bullets: [
       "I measure layout in a GPU browser throughout card flips and phone slides at phone and desktop widths. For Contact’s editor, I compare edits against an independent oracle and run a mutation check that fails if a broken edit slips through.",
-      "Browser checks also catch rain outside the window panes and dialogs that lose keyboard focus. An offline check keeps private details out of the résumé.",
+      "Browser checks also catch rain outside the window panes and dialogs that lose keyboard focus. An offline check keeps private details out of the resume.",
     ],
   },
 ];

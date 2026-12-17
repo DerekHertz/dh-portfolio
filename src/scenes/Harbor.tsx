@@ -7,6 +7,7 @@ import {
   useState,
   useRef,
   useSyncExternalStore,
+  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
@@ -147,6 +148,8 @@ type RunnerProps = {
   cat: Cat;
   onFeed: () => void;
   exit: () => void;
+  seen: Set<Game>;
+  markSeen: (game: Game) => void;
 };
 
 export function Runner(props: RunnerProps) {
@@ -160,6 +163,24 @@ const labels = {
   runner: ["Exit runner", "Jump", "Duck"],
   kneader: ["Left Paw", "Bake", "Right Paw"],
   guard: ["Lane 1", "Lane 2", "Lane 3"],
+};
+
+const guides = {
+  runner: {
+    title: "Harbor Jump",
+    goal: "Jump over boxes as speed climbs.",
+    controls: "Space / ↑ or ♥ jump · ↓ or ▶ duck · Tap LCD to jump",
+  },
+  kneader: {
+    title: "Dough Kneader",
+    goal: "Follow ◀ / ▶ four times, then bake in the green zone.",
+    controls: "← / → (A / D) or ◀ / ▶ knead · Space or ♥ bake",
+  },
+  guard: {
+    title: "Guard Main",
+    goal: "Swat red bugs before they reach main. Let green checks pass.",
+    controls: "← / ↓ / → (A / S / D), ◀ / ♥ / ▶, or tap a lane",
+  },
 };
 
 function playAction(run: PlayState, lane: Lane): PlayState {
@@ -183,7 +204,14 @@ function preventModifiedActivation(event: ReactKeyboardEvent) {
     event.preventDefault();
 }
 
-function GameScreen({ lighting, cat, onFeed, exit }: RunnerProps) {
+function GameScreen({
+  lighting,
+  cat,
+  onFeed,
+  exit,
+  seen,
+  markSeen,
+}: RunnerProps) {
   const [run, setRun] = useState<PlayState>(
     cat.name === "Fuji"
       ? initialDough
@@ -192,6 +220,13 @@ function GameScreen({ lighting, cat, onFeed, exit }: RunnerProps) {
         : initialRun,
   );
   const { game, over, score } = run;
+  const first = !seen.has(game);
+  const [guiding, setGuiding] = useState(first);
+  const guide = guides[game];
+  function resume() {
+    if (first) markSeen(game);
+    setGuiding(false);
+  }
   const high = useSyncExternalStore(subscribeRunnerHi, () => readGameHi(game));
   useLayoutEffect(() => recordRunnerHi(score, game), [score, game]);
   const milestone = runnerMilestones(score);
@@ -203,7 +238,7 @@ function GameScreen({ lighting, cat, onFeed, exit }: RunnerProps) {
   }, [milestone]);
 
   useEffect(() => {
-    if (over) return;
+    if (over || guiding) return;
     let last = performance.now();
     let remainder = 0;
     function tick(now: number) {
@@ -223,7 +258,7 @@ function GameScreen({ lighting, cat, onFeed, exit }: RunnerProps) {
     }
     let frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [over]);
+  }, [over, guiding]);
 
   function play(lane: Lane) {
     if (game === "runner" && lane === 0) return exit();
@@ -245,10 +280,20 @@ function GameScreen({ lighting, cat, onFeed, exit }: RunnerProps) {
     )
       return;
     const key = event.key.toLowerCase();
-    if (key === "escape") return exit();
+    if (key === "escape") return guiding && !first ? resume() : exit();
     const control = target?.closest<HTMLElement>(
       'a, button, summary, [role="button"], [role="link"]',
     );
+    if (guiding) {
+      if (
+        (key === " " || key === "enter") &&
+        (!control || control.matches(".guide-start"))
+      ) {
+        event.preventDefault();
+        if (!event.repeat) resume();
+      }
+      return;
+    }
     if (control && !control.matches(".runner-field")) return;
     let lane: Lane;
     if (control && (key === " " || key === "enter"))
@@ -275,7 +320,7 @@ function GameScreen({ lighting, cat, onFeed, exit }: RunnerProps) {
   return (
     <>
       <LCD lighting={lighting} game={game}>
-        <div className="runner">
+        <div className="runner" inert={guiding}>
           <div className="runner-hud">
             <span>
               SCORE<b>{String(score).padStart(4, "0")}</b>
@@ -296,37 +341,69 @@ function GameScreen({ lighting, cat, onFeed, exit }: RunnerProps) {
               GAME OVER <b>RETRY</b>
             </div>
           )}
-          {game === "guard" && !over ? (
-            lanes.map((lane) => (
+          {!guiding &&
+            (game === "guard" && !over ? (
+              lanes.map((lane) => (
+                <button
+                  key={lane}
+                  className="runner-field guard-lane"
+                  data-lane={lane}
+                  autoFocus={lane === 1}
+                  style={{ left: (lane * 100) / 3 + "%" }}
+                  aria-label={label(lane) + " on LCD"}
+                  onKeyDown={preventModifiedActivation}
+                  onClick={clickLane(lane)}
+                />
+              ))
+            ) : (
               <button
-                key={lane}
-                className="runner-field guard-lane"
-                data-lane={lane}
-                autoFocus={lane === 1}
-                style={{ left: (lane * 100) / 3 + "%" }}
-                aria-label={label(lane) + " on LCD"}
+                className="runner-field"
+                data-lane={action}
+                autoFocus
+                aria-label={label(action) + " on LCD"}
                 onKeyDown={preventModifiedActivation}
-                onClick={clickLane(lane)}
+                onClick={clickLane(action)}
               />
-            ))
-          ) : (
+            ))}
+        </div>
+      </LCD>
+      {guiding ? (
+        <div className="game-guide" role="group" aria-labelledby="game-title">
+          <h2 id="game-title">{guide.title}</h2>
+          <p id="game-goal">{guide.goal}</p>
+          <p id="game-controls">{guide.controls}</p>
+          <div className="game-actions">
             <button
-              className="runner-field"
-              data-lane={action}
               autoFocus
-              aria-label={label(action) + " on LCD"}
-              onKeyDown={preventModifiedActivation}
-              onClick={clickLane(action)}
-            />
-          )}
+              className="guide-start"
+              aria-describedby="game-goal game-controls"
+              onClick={resume}
+            >
+              {first ? "Start" : "Resume"}
+            </button>
+            <button className="runner-exit" onClick={exit}>
+              Exit
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="game-actions">
+          <button
+            aria-label="How to play"
+            title="How to play"
+            onClick={() => setGuiding(true)}
+          >
+            ?
+          </button>
           <button className="runner-exit" onClick={exit}>
             Exit
           </button>
         </div>
-      </LCD>
+      )}
       {lanes.map((lane) => (
         <button
           key={lane}
+          disabled={guiding}
           className={"key " + shellKeys[lane]}
           aria-label={label(lane)}
           title={label(lane)}
@@ -562,12 +639,30 @@ function Terminal({ guard }: { guard: Guard }) {
         ))}
       </div>
       <div className="guard-line" aria-hidden="true">
-        <span>◀</span>
-        <span>♥</span>
-        <span>▶</span>
+        {(["◀", "♥", "▶"] as const).map((icon, lane) => (
+          <span key={icon} data-active={guard.lastLane === lane || undefined}>
+            {icon}
+          </span>
+        ))}
       </div>
       <div className="runner-track">
-        <RunnerCat name="Momo" fed={false} />
+        <span
+          className="patrol"
+          style={
+            {
+              "--lane-x": ((guard.lastLane + 0.5) * 100) / 3 + "%",
+              "--facing": guard.facing,
+            } as CSSProperties
+          }
+          data-lane={guard.lastLane}
+        >
+          <span
+            className="patrol-cat"
+            data-swat={guard.swats ? (guard.swats % 2 ? "a" : "b") : undefined}
+          >
+            <RunnerCat name="Momo" fed={false} />
+          </span>
+        </span>
         main
       </div>
     </div>

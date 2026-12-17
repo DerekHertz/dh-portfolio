@@ -2,7 +2,7 @@ export const publicPages = {
   home: "Home",
   projects: "Projects",
   about: "About",
-  resume: "Résumé",
+  resume: "Resume",
   contact: "Contact",
 };
 export const pages = { ...publicPages, system: "Design system" };

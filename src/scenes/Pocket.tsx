@@ -1,5 +1,6 @@
 import { useCharmPhysics } from "./useCharmPhysics";
-import { useState } from "react";
+import type { Game } from "./catGames";
+import { useLayoutEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { PawPrint } from "@phosphor-icons/react";
 import { type Lighting } from "./Lighting";
@@ -25,9 +26,49 @@ export function Pocket({
   const [selected, setSelected] = useState<number | null>(null);
   const [fed, setFed] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [seen, setSeen] = useState<Set<Game>>(() => new Set());
+  const [media] = useState(() =>
+    window.matchMedia?.(
+      "(max-width: 700px), (hover: none) and (pointer: coarse)",
+    ),
+  );
+  const [enlarged, setEnlarged] = useState(media?.matches ?? false);
+  useLayoutEffect(() => {
+    if (!media) return;
+    const sync = () => setEnlarged(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, [media]);
+  const staged = playing && enlarged;
   const [inspecting, setInspecting] = useState(false);
   const [workbench, setWorkbench] = useState(false);
   const { device, impulse, nudge } = useCharmPhysics();
+  useLayoutEffect(() => {
+    if (!staged) return;
+    const { scrollX, scrollY } = window;
+    const background: HTMLElement[] = [];
+    for (
+      let node = device.current?.parentElement;
+      node && node !== document.body;
+      node = node.parentElement
+    ) {
+      for (const sibling of node.parentElement!.children) {
+        if (
+          sibling !== node &&
+          sibling instanceof HTMLElement &&
+          !sibling.inert
+        ) {
+          sibling.inert = true;
+          background.push(sibling);
+        }
+      }
+    }
+    return () => {
+      for (const el of background) el.inert = false;
+      window.scrollTo({ left: scrollX, top: scrollY, behavior: "instant" });
+    };
+  }, [staged, device]);
   const { play } = useSound();
   function exitRunner() {
     flushSync(() => setPlaying(false));
@@ -101,82 +142,93 @@ export function Pocket({
               setWorkbench(true);
             }}
           >
-            <section ref={device} aria-label="Pocket pet" className="device">
-              <span className="ring-glint" aria-hidden="true" />
-              <img
-                src="/art/pocket-shell.webp"
-                width="1024"
-                height="1024"
-                alt="Cherry-red pocket pet"
-                fetchPriority="high"
-              />
-              {playing ? (
-                <Runner
-                  lighting={lighting}
-                  cat={active}
-                  onFeed={onFeed}
-                  exit={exitRunner}
+            <div
+              className="play-stage"
+              role={staged ? "dialog" : undefined}
+              aria-modal={staged || undefined}
+              aria-label={staged ? active.name + " game" : undefined}
+            >
+              <section ref={device} aria-label="Pocket pet" className="device">
+                <span className="ring-glint" aria-hidden="true" />
+                <img
+                  src="/art/pocket-shell.webp"
+                  width="1024"
+                  height="1024"
+                  alt="Cherry-red pocket pet"
+                  fetchPriority="high"
                 />
-              ) : (
-                <>
-                  <Harbor
-                    start={() => setPlaying(true)}
+                {playing ? (
+                  <Runner
                     lighting={lighting}
                     cat={active}
-                    selected={selected !== null}
-                    fed={fed}
-                    level={level}
-                    inspect={() => setInspecting(true)}
+                    onFeed={onFeed}
+                    exit={exitRunner}
+                    seen={seen}
+                    markSeen={(game) =>
+                      setSeen((prev) => new Set(prev).add(game))
+                    }
                   />
-                  {level >= 5 && (
-                    <div
-                      className="milestone"
-                      role="status"
-                      key={Math.floor(level / 5)}
-                    >
-                      <PawPrint weight="fill" aria-hidden="true" />
-                      Paw badge {Math.floor(level / 5)}
-                      {fed && level % 5 === 0 && <strong>Level up!</strong>}
-                    </div>
-                  )}
+                ) : (
+                  <>
+                    <Harbor
+                      start={() => setPlaying(true)}
+                      lighting={lighting}
+                      cat={active}
+                      selected={selected !== null}
+                      fed={fed}
+                      level={level}
+                      inspect={() => setInspecting(true)}
+                    />
+                    {level >= 5 && (
+                      <div
+                        className="milestone"
+                        role="status"
+                        key={Math.floor(level / 5)}
+                      >
+                        <PawPrint weight="fill" aria-hidden="true" />
+                        Paw badge {Math.floor(level / 5)}
+                        {fed && level % 5 === 0 && <strong>Level up!</strong>}
+                      </div>
+                    )}
+                    <button
+                      className="key prev"
+                      aria-label="Previous cat"
+                      title="Previous cat"
+                      onClick={() => select((selected ?? 1) - 1)}
+                    />
+                    <button
+                      className="key feed"
+                      aria-label="Feed pet"
+                      title="Feed pet"
+                      onClick={feed}
+                    />
+                    <button
+                      className="key next"
+                      aria-label="Next cat"
+                      title="Next cat"
+                      onClick={() => select((selected ?? 1) + 1)}
+                    />
+                  </>
+                )}
+                {cats.map(({ name }, i) => (
                   <button
-                    className="key prev"
-                    aria-label="Previous cat"
-                    title="Previous cat"
-                    onClick={() => select((selected ?? 1) - 1)}
-                  />
-                  <button
-                    className="key feed"
-                    aria-label="Feed pet"
-                    title="Feed pet"
-                    onClick={feed}
-                  />
-                  <button
-                    className="key next"
-                    aria-label="Next cat"
-                    title="Next cat"
-                    onClick={() => select((selected ?? 1) + 1)}
-                  />
-                </>
-              )}
-              {cats.map(({ name }, i) => (
-                <button
-                  key={name}
-                  className={"charm " + name}
-                  data-name={name}
-                  aria-label={"Meet " + name}
-                  aria-pressed={i === selected}
-                  onPointerMove={(e) => nudge(i, e)}
-                  onClick={() => select(i)}
-                >
-                  <img
-                    src={"/art/charm-" + name.toLowerCase() + ".webp"}
-                    draggable={false}
-                    alt=""
-                  />
-                </button>
-              ))}
-            </section>
+                    key={name}
+                    className={"charm " + name}
+                    data-name={name}
+                    aria-label={"Meet " + name}
+                    aria-pressed={i === selected}
+                    onPointerMove={(e) => nudge(i, e)}
+                    onClick={() => select(i)}
+                  >
+                    <img
+                      src={"/art/charm-" + name.toLowerCase() + ".webp"}
+                      draggable={false}
+                      alt=""
+                    />
+                  </button>
+                ))}
+              </section>
+            </div>
           </Collection>
           <DeskNotes />
         </div>

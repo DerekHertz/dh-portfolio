@@ -190,7 +190,7 @@ const objects = [
     name: "Floppy disk",
     art: "floppy",
     route: "resume",
-    link: "Résumé",
+    link: "Resume",
     story:
       "A single cherry-red floppy changes its handwritten label in Kalam as you load Experience, Education and Projects.",
   },

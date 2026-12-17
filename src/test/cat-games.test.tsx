@@ -32,7 +32,7 @@ const button = (name: string) => screen.getByRole("button", { name });
 const press = (key: string) => fireEvent.keyDown(window, { key });
 const tick = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 
-function play(cat: string) {
+function openGame(cat: string) {
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(Error("offline")));
   window.scrollTo = vi.fn();
   render(<App />);
@@ -40,6 +40,57 @@ function play(cat: string) {
   expect(document.querySelector(".lcd")).not.toHaveAttribute("data-game");
   fireEvent.click(button("Play"));
 }
+
+function play(cat: string) {
+  openGame(cat);
+  fireEvent.click(button("Start"));
+}
+
+it.each([
+  ["Gojo", "Harbor Jump", "Jump on LCD", "ArrowUp"],
+  ["Fuji", "Dough Kneader", "Left Paw on LCD", "a"],
+  ["Momo", "Guard Main", "Lane 2 on LCD", "a"],
+])(
+  "pauses %s during both guides and remembers Start until unmount",
+  (cat, title, field, key) => {
+    vi.useFakeTimers();
+    openGame(cat);
+    expect(screen.getByText(title)).toBeVisible();
+    expect(button("Start")).toHaveFocus();
+    press(key);
+    tick(16000);
+    expect(screen.getByText("SCORE")).toHaveTextContent("SCORE0000");
+    expect(screen.queryByText("GAME OVER")).toBeNull();
+    press("Escape");
+    expect(button("Play")).toHaveFocus();
+    fireEvent.click(button("Play"));
+    expect(button("Start")).toHaveFocus();
+    press("Enter");
+    expect(button(field)).toHaveFocus();
+    expect(screen.getByText("SCORE")).toHaveTextContent("SCORE0000");
+    tick(500);
+    const score = screen.getByText("SCORE").textContent;
+    fireEvent.click(button("How to play"));
+    expect(button("Resume")).toHaveFocus();
+    press(key);
+    tick(16000);
+    press("Escape");
+    expect(button(field)).toHaveFocus();
+    expect(screen.getByText("SCORE").textContent).toBe(score);
+    expect(screen.queryByText("GAME OVER")).toBeNull();
+    if (cat === "Gojo")
+      expect(document.querySelector(".runner-cat")).toHaveAttribute(
+        "data-pose",
+        "run",
+      );
+    fireEvent.click(button("How to play"));
+    press(" ");
+    expect(button(field)).toHaveFocus();
+    fireEvent.click(button("Exit"));
+    fireEvent.click(button("Play"));
+    expect(button(field)).toHaveFocus();
+  },
+);
 
 it("kneads with shell, keys and touch, awards one level per loaf and restores Play", () => {
   vi.useFakeTimers();
@@ -113,7 +164,7 @@ it.each(["Fuji", "Momo", "Gojo"])("retries %s from the blank desk", (cat) => {
   vi.useFakeTimers();
   play(cat);
   for (const key of ["Enter", " "]) {
-    tick(10000);
+    tick(15000);
     expect(screen.getByText("GAME OVER")).toBeVisible();
     button("Retry on LCD").blur();
     expect(document.body).toHaveFocus();
@@ -141,6 +192,61 @@ it.each(["ctrlKey", "altKey", "metaKey", "shiftKey"])(
     expect(screen.getByText("SCORE")).toHaveTextContent("SCORE0005");
   },
 );
+
+it("keeps Momo on the selected lane until the next swat", () => {
+  vi.useFakeTimers();
+  play("Momo");
+  const patrol = document.querySelector<HTMLElement>(".patrol")!;
+  const cat = patrol.querySelector(".pixel-cat");
+  function expectLane(lane: number, facing: number, swat?: string) {
+    expect(patrol).toHaveAttribute("data-lane", String(lane));
+    expect(patrol.style.getPropertyValue("--lane-x")).toBe(
+      [100 / 6, 50, 500 / 6][lane] + "%",
+    );
+    expect(patrol.style.getPropertyValue("--facing")).toBe(String(facing));
+    expect(patrol.querySelector(".pixel-cat")).toBe(cat);
+    expect(patrol.querySelector(".patrol-cat")?.getAttribute("data-swat")).toBe(
+      swat ?? null,
+    );
+    const active = document.querySelectorAll(".guard-line span[data-active]");
+    expect(active).toHaveLength(1);
+    expect(active[0].textContent).toBe(["◀", "♥", "▶"][lane]);
+  }
+  expectLane(1, 1);
+  tick(350);
+  expectLane(1, 1);
+  press("ArrowLeft");
+  expectLane(0, 1, "a");
+  press("a");
+  expectLane(0, 1, "b");
+  press("ArrowRight");
+  expectLane(2, -1, "a");
+  tick(200);
+  fireEvent.click(button("How to play"));
+  press("s");
+  tick(5000);
+  expectLane(2, -1, "a");
+  fireEvent.click(button("Resume"));
+  press("ArrowDown");
+  expectLane(1, 1, "b");
+  press("d");
+  expectLane(2, -1, "a");
+  press("s");
+  expectLane(1, 1, "b");
+  press(" ");
+  expectLane(1, 1, "a");
+  for (const [suffix, first, second] of [
+    ["", "b", "a"],
+    [" on LCD", "a", "b"],
+  ]) {
+    fireEvent.click(button("Lane 1" + suffix));
+    expectLane(0, 1, first);
+    fireEvent.click(button("Lane 3" + suffix));
+    expectLane(2, -1, second);
+    fireEvent.click(button("Lane 2" + suffix));
+    expectLane(1, 1, first);
+  }
+});
 
 it("guards lanes, pauses under dialogs, ignores editing and retries on Enter", () => {
   vi.useFakeTimers();
@@ -184,19 +290,49 @@ function ready() {
 
 it("rewards precise folds, shortens the beat and charges for missed timing", () => {
   const proof = ready();
-  const timed = advanceCatGame(proof, 560 / stepMs) as Dough;
+  const timed = advanceCatGame(proof, 960 / stepMs) as Dough;
   const loaf = knead(timed, 1);
   expect(loaf).toMatchObject({ loaves: 1, score: 120, hearts: 3 });
-  expect(beatMs(loaf)).toBeLessThan(beatMs(initialDough));
-  expect(knead(advanceCatGame(proof, 130) as Dough, 1)).toMatchObject({
+  expect(beatMs(initialDough)).toBe(2400);
+  expect(beatMs(loaf)).toBe(2340);
+  expect(beatMs({ ...loaf, loaves: 30 })).toBe(1100);
+  for (const elapsed of [480, 1440])
+    expect(knead({ ...proof, elapsed }, 1).score).toBe(120);
+  expect(knead({ ...proof, elapsed: 2040 }, 1).score).toBe(100);
+  expect(knead(advanceCatGame(proof, 205) as Dough, 1)).toMatchObject({
     hearts: 2,
     loaves: 0,
   });
-  expect(advanceCatGame(proof, beatMs(proof) / stepMs).over).toBe(true);
+  for (const hearts of [3, 2, 1])
+    expect(advanceCatGame({ ...proof, hearts }, 240)).toMatchObject({
+      hearts: hearts - 1,
+      over: hearts === 1,
+      strokes: 0,
+      elapsed: 0,
+    });
   const missed = knead(knead(knead(initialDough, 1), 2), 2);
   expect(missed.over).toBe(true);
   expect(knead(missed, 1)).toEqual(initialDough);
-  expect(advanceCatGame(initialDough, 960).over).toBe(true);
+  expect(advanceCatGame(initialDough, 1440).over).toBe(true);
+});
+
+it("moves and turns only on swats and resets on retry", () => {
+  expect(initialGuard).toMatchObject({ lastLane: 1, facing: 1, swats: 0 });
+  let guard = initialGuard;
+  for (const [lane, facing, swats] of [
+    [0, 1, 1],
+    [2, -1, 2],
+    [2, -1, 3],
+    [1, 1, 4],
+  ] as const) {
+    guard = swat(guard, lane);
+    const pose = { lastLane: lane, facing, swats };
+    expect(guard).toMatchObject(pose);
+    expect(advanceCatGame(guard, 150)).toMatchObject(pose);
+  }
+  const over = swat(advanceCatGame(guard, 150) as typeof guard, 2);
+  expect(over).toMatchObject({ over: true, lastLane: 2, facing: -1, swats: 5 });
+  expect(swat(over, 1)).toEqual(initialGuard);
 });
 
 it("resolves drops in fixed steps, protects checks and accelerates after scoring", () => {

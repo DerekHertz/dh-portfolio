@@ -37,7 +37,7 @@
   }
 }
 @media screen and (max-width: 700px) {
-  /* Reserve the same space for the notes, longest résumé section and deck. */
+  /* Reserve the same space for the notes, longest resume section and deck. */
   .scene-content {
     min-height: clamp(760px, 590px + 45vw, 910px);
   }

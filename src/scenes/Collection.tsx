@@ -37,8 +37,8 @@ export function Collection({
       <a
         className="desk-disk"
         href="#resume"
-        aria-label="Floppy disk · Résumé"
-        title="Résumé"
+        aria-label="Floppy disk · Resume"
+        title="Resume"
       >
         <img src="/art/floppy.webp" alt="" width="749" height="780" />
       </a>

@@ -902,11 +902,11 @@ const viewports = [{ width: 2858, height: 1600 }, ...deskViewports];
 
 const viewerViewports = [...deskViewports, { width: 2858, height: 1800 }];
 
-test("full résumé loads in place and Escape returns to the same disk", async (t) => {
+test("full resume loads in place and Escape returns to the same disk", async (t) => {
   const page = await opticalPage(t);
   await page.goto(server.resolvedUrls.local[0] + "#resume");
-  const trigger = page.getByRole("button", { name: "See full résumé" });
-  const dialog = page.getByRole("dialog", { name: "Full Résumé" });
+  const trigger = page.getByRole("button", { name: "See full resume" });
+  const dialog = page.getByRole("dialog", { name: "Full Resume" });
   for (const viewport of viewerViewports) {
     await page.setViewportSize(viewport);
     for (const time of ["Day", "Night"]) {
@@ -1080,7 +1080,7 @@ test("Under the Hood fits the viewport and its spine tracks the notes", async (t
 });
 
 for (const viewport of viewports) {
-  test("résumé drive loads in place at " + viewport.width + "px", async (t) => {
+  test("resume drive loads in place at " + viewport.width + "px", async (t) => {
     const page = await browser.newPage({ viewport, reducedMotion: "no-preference" });
     t.after(() => page.close());
     await page.route("https://api.open-meteo.com/**", (r) => r.abort());
@@ -1507,7 +1507,8 @@ for (const viewport of [...deskViewports, { width: 2858, height: 1800 }]) {
           const samples = new Set();
           function measure() {
             const root = document.documentElement;
-            const boxes = [".intro", ".device", "footer"].map((selector) =>
+            const pocket = innerWidth <= 700 ? ".collection" : ".device";
+            const boxes = [".intro", pocket, "footer"].map((selector) =>
               document.querySelector(selector).getBoundingClientRect().toJSON(),
             );
             samples.add(
@@ -1523,6 +1524,7 @@ for (const viewport of [...deskViewports, { width: 2858, height: 1800 }]) {
           };
         });
         await lcd.getByRole("button", { name: "Play" }).click();
+        await page.getByRole("button", { name: "Start" }).click();
         await lcd.locator(".runner").waitFor();
         assert.equal(await page.locator(".runner").count(), 1);
         assert.equal(await page.getByText(/live lcd/i).count(), 0);
@@ -1839,8 +1841,12 @@ for (const motion of ["reduce", "no-preference"]) {
     const heart = page.getByRole("button", { name: "Insert heart" });
     for (const time of ["Day", "Night"]) {
       await setSky(page, time, "clear");
-      await page.evaluate(async () => {
+      await page.locator(".phone").evaluate(async (phone) => {
         await document.fonts.ready;
+        // The keyboard can finish reopening while the composer is still moving.
+        await Promise.all(
+          phone.getAnimations({ subtree: true }).map((a) => a.finished),
+        );
         window.scrollTo(0, 0);
       });
       await name.click();
@@ -1985,15 +1991,10 @@ for (const viewport of viewerViewports) {
           const samples = new Set();
           let frame;
           function measure() {
-            const boxes = [
-              ".intro",
-              ".device",
-              ".lcd",
-              ".device .prev",
-              ".device .feed",
-              ".device .next",
-              "footer",
-            ].map((selector) => {
+            const pocket = innerWidth <= 700
+              ? [".collection"]
+              : [".device", ".lcd", ".device .prev", ".device .feed", ".device .next"];
+            const boxes = [".intro", ...pocket, "footer"].map((selector) => {
               const { x, y, width, height } = document
                 .querySelector(selector)
                 .getBoundingClientRect();
@@ -2009,6 +2010,7 @@ for (const viewport of viewerViewports) {
           };
         });
         await lcd.locator(".lcd-play").click();
+        if (time === "Day") await page.getByRole("button", { name: "Start" }).click();
         assert.equal(await lcd.getAttribute("data-game"), game);
         assert.equal(
           await lcd.evaluate((el) => getComputedStyle(el).overflow),
@@ -2043,14 +2045,52 @@ for (const viewport of viewerViewports) {
           for (const key of ["prev", "next", "prev", "next", "feed"])
             await page.locator(".device .key." + key).click();
           assert.match(await lcd.innerText(), /0100/);
-          await lcd.locator(".runner-exit").click();
+          await page.locator(".runner-exit").click();
         } else {
+          const momo = lcd.locator(".terminal .pixel-cat");
+          const score = lcd.locator(".runner-hud b").first();
+          const position = async () => (await momo.boundingBox()).x;
+          async function settledPosition(facing) {
+            await lcd.locator(".patrol").evaluate((el) =>
+              Promise.all(
+                el.getAnimations()
+                  .filter((a) => a.playState === "running")
+                  .map((a) => a.finished),
+              ),
+            );
+            assert.equal(
+              await momo.evaluate((el) => Math.sign(el.getScreenCTM().a)),
+              facing,
+            );
+            return position();
+          }
+          const before = await position();
+          await page.waitForTimeout(350);
+          assert.equal(await position(), before);
           await lcd.getByRole("button", { name: "Lane 1 on LCD" }).click();
-          assert.match(await lcd.innerText(), /0025/);
-          await lcd.locator('[data-kind="check"]').waitFor();
+          assert.equal(await score.textContent(), "0025");
+          const lane1 = await settledPosition(1);
+          assert.ok(lane1 < before - 10);
+          await page.waitForTimeout(200);
+          assert.equal(await position(), lane1);
+
+          const check = lcd.locator('[data-kind="check"]');
+          assert.equal(await check.count(), 0);
+          await page.keyboard.press("ArrowRight");
+          const lane3 = await settledPosition(-1);
+          assert.ok(lane3 > before + 10);
+          assert.equal(await lcd.locator(".game-over").count(), 0);
+          await page.keyboard.press("ArrowDown");
+          const lane2 = await settledPosition(1);
+          assert.ok(Math.abs(lane2 - before) < 2);
+          await page.waitForTimeout(150);
+          assert.equal(await position(), lane2);
+
+          await check.waitFor();
           await page.locator(".device .key.next").click();
           await lcd.getByText("GAME OVER").waitFor();
           await lcd.getByRole("button", { name: "Retry on LCD" }).click();
+          assert.equal(await score.textContent(), "0000");
           await page.keyboard.press("Escape");
         }
         await lcd.locator(".lcd-play:focus").waitFor();
@@ -2087,6 +2127,7 @@ for (const viewport of deskViewports) {
       }
 
       await button("Play").click();
+      await button("Start").click();
       await page.keyboard.down("Space");
       assert.equal(await page.locator(".runner-cat").getAttribute("data-pose"), "jump");
       await page.keyboard.up("Space");
@@ -2097,6 +2138,7 @@ for (const viewport of deskViewports) {
       await button("Meet Momo").click();
       for (const key of ["Space", "Enter"]) {
         await button("Play").click();
+        if (key === "Space") await button("Start").click();
         await button("Lane 1 on LCD").focus();
         await press(key);
         assert.equal(await score.textContent(), "0025");
@@ -2110,6 +2152,7 @@ for (const viewport of deskViewports) {
 
       await button("Meet Fuji").click();
       await button("Play").click();
+      await button("Start").click();
       await press("Space");
       assert.equal(await score.textContent(), "0005");
       assert.ok(await page.getByLabel("3 hearts").isVisible());
@@ -2138,6 +2181,7 @@ for (const viewport of deskViewports) {
       await button("Play").click();
       for (let i = 0; i < 3; i++) await press("w");
       await over.waitFor();
+      if (viewport.width === 390) await exit();
       const projects = page.locator('nav a[href="#projects"]:focus');
       for (let i = 0; i < 30 && !(await projects.count()); i++)
         await press("Shift+Tab");
@@ -2146,4 +2190,116 @@ for (const viewport of deskViewports) {
       await page.waitForURL("**/#projects");
     });
   }
+}
+
+async function checkGameTargets(stage, count) {
+  const targets = await stage
+    .locator("button:visible:enabled")
+    .evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const { x, y, width, height, right, bottom } =
+          button.getBoundingClientRect();
+        const center = document.elementFromPoint(x + width / 2, y + height / 2);
+        return {
+          x,
+          y,
+          width,
+          height,
+          right,
+          bottom,
+          name: button.ariaLabel || button.textContent,
+          reachable: button.contains(center),
+        };
+      }),
+    );
+  assert.equal(targets.length, count);
+  for (const [i, target] of targets.entries()) {
+    const { x, y, width, height, right, bottom, reachable } = target;
+    assert.ok(reachable && width >= 44 && height >= 44, JSON.stringify(target));
+    assert.ok(
+      x >= 0 && y >= 0 && right <= 390 && bottom <= 844,
+      JSON.stringify(target),
+    );
+    for (const other of targets.slice(i + 1)) {
+      assert.ok(
+        x >= other.right + 2 ||
+          other.x >= right + 2 ||
+          y >= other.bottom + 2 ||
+          other.y >= bottom + 2,
+        JSON.stringify([target, other]),
+      );
+    }
+  }
+  assert.ok(
+    await stage.evaluate(
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
+    ),
+  );
+}
+
+for (const motion of ["reduce", "no-preference"]) {
+  test(`Enlarged games restore the desk at 390px, motion ${motion}`, async (t) => {
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+      reducedMotion: motion,
+    });
+    t.after(() => page.close());
+    await page.route("https://api.open-meteo.com/**", (route) => route.abort());
+    await page.goto(server.resolvedUrls.local[0]);
+    await page.evaluate(() => document.fonts.ready);
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    const geometry = () =>
+      page.evaluate(() => [
+        scrollX,
+        scrollY,
+        document.documentElement.scrollHeight,
+        ...[
+          ".intro",
+          ".collection",
+          ".device",
+          ".lcd",
+          ".lcd-play",
+          "footer",
+        ].map((selector) =>
+          document.querySelector(selector).getBoundingClientRect().toJSON(),
+        ),
+      ]);
+    for (const cat of ["Gojo", "Fuji", "Momo"]) {
+      await button("Meet " + cat).tap();
+      await page.evaluate(() => scrollTo(0, 40));
+      const before = await geometry();
+      const lcd = page.locator(".device .lcd");
+      const width = (await lcd.boundingBox()).width;
+      await button("Play").tap();
+      const stage = page.getByRole("dialog", { name: cat + " game" });
+      assert.deepEqual(await stage.boundingBox(), {
+        x: 0,
+        y: 0,
+        width: 390,
+        height: 844,
+      });
+      assert.ok(
+        await stage.evaluate((el) =>
+          el.contains(document.elementFromPoint(30, 30)),
+        ),
+      );
+      assert.ok(await page.locator(".game-guide button:focus").isVisible());
+      await checkGameTargets(stage, 2);
+      await button("Start").tap();
+      const enlarged = (await lcd.boundingBox()).width;
+      assert.ok(enlarged >= 195 && enlarged > width);
+      await checkGameTargets(stage, cat === "Momo" ? 8 : 6);
+      await button("How to play").tap();
+      await checkGameTargets(stage, 2);
+      await button("Resume").tap();
+      assert.ok(await stage.locator(".runner-field:focus").isVisible());
+      await button("Exit").tap();
+      assert.ok(await page.locator(".lcd-play:focus").isVisible());
+      assert.deepEqual(await geometry(), before);
+    }
+  });
 }

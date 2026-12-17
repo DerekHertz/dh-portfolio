@@ -129,8 +129,7 @@
     linear-gradient(#c0d6e65e, #dfecffd9 33%, transparent 70%),
     url(/art/harbor.webp);
 }
-.lcd-play,
-.runner-exit {
+.lcd-play {
   position: absolute;
   background: #ffe678;
   color: #17143d;
@@ -138,15 +137,12 @@
   border: 1.4cqw solid #17143d;
   border-radius: 3cqw;
   box-shadow: 0 1.5cqw #17143d;
-}
-.lcd-play {
   left: 7%;
   bottom: 22%;
   width: 40%;
   height: 19%;
 }
-.lcd-play:hover,
-.runner-exit:hover {
+.lcd-play:hover {
   background: white;
 }
 .lcd:has(.runner) .harbor {
@@ -205,13 +201,6 @@
   align-items: center;
   padding-right: 10%;
   font-size: 7.5cqw;
-}
-.runner-exit {
-  left: 5%;
-  bottom: 2%;
-  height: 15%;
-  width: 41%;
-  font-size: 6cqw;
 }
 .runner-cat,
 .runner-box {

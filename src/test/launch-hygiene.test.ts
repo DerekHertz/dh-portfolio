@@ -39,7 +39,7 @@ it("describes one canonical portfolio with matching social previews", () => {
       .querySelector('link[rel="icon"][type="image/svg+xml"]')
       ?.getAttribute("href"),
   ).toBe("/favicon.svg");
-  expect(tag("description")).toBeTruthy();
+  expect(tag("description")).toContain("and resume");
   expect(tag("og:type")).toBe("website");
   expect(tag("og:url")).toBe(site);
   expect(tag("og:image:width")).toBe("1200");
@@ -91,7 +91,7 @@ it("advertises the desk and static Work Index to crawlers", () => {
   ).toEqual([site, site + "work/"]);
 });
 
-it("serves the résumé inline with revalidation and no sniffing", () => {
+it("serves the resume inline with revalidation and no sniffing", () => {
   expect(read("public/_headers").trim().split(/\r?\n/)).toEqual([
     "/resume/derek-hertzell.pdf",
     "  Content-Type: application/pdf",
@@ -176,8 +176,8 @@ it("limits the MIT grant to code and reserves personal content", () => {
   for (const work of [
     "personal prose",
     "biography",
-    "résumé PDF",
-    "résumé data",
+    "r\u00e9sum\u00e9 PDF",
+    "r\u00e9sum\u00e9 data",
     "brand marks",
     "artwork under public/",
   ])

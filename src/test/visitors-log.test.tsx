@@ -6,6 +6,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { VisitorsLog } from "../scenes/VisitorsLog";
@@ -82,7 +83,9 @@ it("publishes immediately, scrolls to the newest note and restores focus", async
   const paper = screen.getByRole("group", { name: "Guest notes" });
   paper.scrollTop = 100;
   const trigger = sign();
-  fireEvent.click(screen.getByText("Publish note"));
+  const publish = screen.getByRole("button", { name: "Publish note" });
+  publish.focus();
+  fireEvent.click(publish);
   expect(await screen.findByText("Nº 02")).toBeVisible();
   const [url, options] = fetch.mock.calls[1];
   expect(url).toBe("/api/visitors");
@@ -97,7 +100,7 @@ it("publishes immediately, scrolls to the newest note and restores focus", async
   expect(screen.queryByText("Pending approval")).toBeNull();
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(paper.scrollTop).toBe(0);
-  expect(trigger).toHaveFocus();
+  await waitFor(() => expect(trigger).toHaveFocus());
   expect(localStorage.length).toBe(0);
 });
 
@@ -154,8 +157,10 @@ it("sends the widget response and refreshes verification after rejection", async
   fireEvent.click(screen.getByText("Publish note"));
   expect(await screen.findByRole("alert")).toHaveTextContent("Verify again.");
   expect(JSON.parse(fetch.mock.calls[1][1].body).turnstileToken).toBe("test");
-  expect(widget.remove).toHaveBeenCalledWith("widget");
-  expect(widget.render).toHaveBeenCalledTimes(2);
+  await waitFor(() => {
+    expect(widget.remove).toHaveBeenCalledWith("widget");
+    expect(widget.render).toHaveBeenCalledTimes(2);
+  });
 });
 
 it("keeps a failed live submission in the dialog for retry", async () => {

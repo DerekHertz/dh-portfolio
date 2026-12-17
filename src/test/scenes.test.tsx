@@ -76,7 +76,7 @@ it("keeps the five public links in order and marks only the current page", async
       "Home",
       "Projects",
       "About",
-      "Résumé",
+      "Resume",
       "Contact",
     ]);
     expect(nav.getAllByRole("link", { current: "page" })).toHaveLength(1);
@@ -172,6 +172,7 @@ it("starts only from the LCD and restores the pet on shell exit or Escape", () =
   expect(lcd).toContainElement(button("Play"));
   fireEvent.click(button("Meet Gojo"));
   fireEvent.click(button("Play"));
+  fireEvent.click(button("Start"));
   expect(document.querySelector(".runner .pixel-cat")).toHaveAttribute(
     "data-cat",
     "Gojo",
@@ -205,11 +206,25 @@ it("starts only from the LCD and restores the pet on shell exit or Escape", () =
   expect(button("Feed pet")).toBeVisible();
 });
 
+it("remembers guides independently when switching charms", () => {
+  visit("home");
+  for (const cat of ["Gojo", "Momo", "Fuji"]) {
+    fireEvent.click(button("Meet " + cat));
+    fireEvent.click(button("Play"));
+    fireEvent.click(button("Start"));
+    fireEvent.click(button("Exit"));
+  }
+  fireEvent.click(button("Meet Gojo"));
+  fireEvent.click(button("Play"));
+  expect(button("Jump on LCD")).toHaveFocus();
+});
+
 it("jumps with the keyboard, awards one level per 100 and retries after impact", () => {
   vi.useFakeTimers();
   try {
     visit("home");
     fireEvent.click(button("Play"));
+    fireEvent.click(button("Start"));
     const tick = (ms: number) =>
       act(() => {
         vi.advanceTimersByTime(ms);
@@ -457,9 +472,9 @@ it("keeps Visitors Log previews across remounts with storage blocked", async () 
   }
 });
 
-it("opens the floppy and changes the résumé section", async () => {
+it("opens the floppy and changes the resume section", async () => {
   const user = visit("home");
-  await user.click(screen.getByRole("link", { name: "Floppy disk · Résumé" }));
+  await user.click(screen.getByRole("link", { name: "Floppy disk · Resume" }));
   expect(
     await screen.findByRole("heading", { name: "Terray Therapeutics" }),
   ).toBeVisible();
@@ -473,7 +488,7 @@ it("opens the floppy and changes the résumé section", async () => {
     "Shipped an internal production web app replacing paper post-experiment forms with a searchable digital record, alongside high-throughput screening.",
   ])
     expect(screen.getByText(copy)).toBeVisible();
-  await user.click(button("Next résumé section"));
+  await user.click(button("Next resume section"));
   expect(screen.getByRole("heading", { name: "Georgia Tech" })).toBeVisible();
   for (const copy of [
     "M.S. Computer Science",
@@ -495,7 +510,7 @@ it("opens the floppy and changes the résumé section", async () => {
   ])
     expect(screen.getByText(copy)).toBeVisible();
   expect(screen.getByRole("link", { name: "Under Wraps" })).toBeVisible();
-  await user.click(button("Next résumé section"));
+  await user.click(button("Next resume section"));
   expect(
     screen.getByRole("heading", { name: "Terray Therapeutics" }),
   ).toBeVisible();
@@ -611,7 +626,7 @@ it("opens the site-wide build notes from the Cat PCB and returns focus on close"
     ],
     [
       "I measure layout in a GPU browser throughout card flips and phone slides at phone and desktop widths. For Contact’s editor, I compare edits against an independent oracle and run a mutation check that fails if a broken edit slips through.",
-      "Browser checks also catch rain outside the window panes and dialogs that lose keyboard focus. An offline check keeps private details out of the résumé.",
+      "Browser checks also catch rain outside the window panes and dialogs that lose keyboard focus. An offline check keeps private details out of the resume.",
     ],
   ]);
   await user.click(button("Close"));
@@ -881,15 +896,15 @@ it("selects any camera frame from the film strip and closes the index", async ()
   ).toBeVisible();
 });
 
-it("opens the full résumé in place and restores focus on close", async () => {
+it("opens the full resume in place and restores focus on close", async () => {
   const user = visit("resume");
-  const trigger = button("See full résumé");
+  const trigger = button("See full resume");
   expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
   await user.click(trigger);
-  const dialog = screen.getByRole("dialog", { name: "Full Résumé" });
+  const dialog = screen.getByRole("dialog", { name: "Full Resume" });
   const viewer = within(dialog);
   const href = "/resume/derek-hertzell.pdf";
-  expect(viewer.getByTitle("Derek Hertzell full résumé PDF")).toHaveAttribute(
+  expect(viewer.getByTitle("Derek Hertzell full resume PDF")).toHaveAttribute(
     "src",
     href + "#view=FitH&toolbar=0&navpanes=0",
   );
@@ -905,7 +920,7 @@ it("opens the full résumé in place and restores focus on close", async () => {
   expect(trigger).toHaveFocus();
 });
 
-it("keeps the active disk, hardware tab and résumé section in sync", async () => {
+it("keeps the active disk, hardware tab and resume section in sync", async () => {
   const user = visit("resume");
   for (const [number, name, proof] of [
     ["02", "Education", "Western Governors University"],

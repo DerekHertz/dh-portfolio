@@ -287,7 +287,7 @@ export function Resume() {
     show((section + 1) % sections.length);
   }
   return (
-    <section className="profile-stage" aria-label="Résumé">
+    <section className="profile-stage" aria-label="Resume">
       <div
         className="disk-stack"
         role="group"
@@ -296,8 +296,8 @@ export function Resume() {
       >
         <button
           className="drive-slot"
-          aria-label="Next résumé section"
-          title="Next résumé section"
+          aria-label="Next resume section"
+          title="Next resume section"
           onClick={next}
         >
           <span className="telemetry">DH-35 / AUTO LOAD</span>
@@ -323,12 +323,12 @@ export function Resume() {
         </button>
       </div>
       <div className="story">
-        <h1>Résumé</h1>
+        <h1>Resume</h1>
         <span className="print-name">
           {resume.person.displayName} · {resume.person.location}
         </span>
         <p className="disk-prompt telemetry">Choose a disk to load</p>
-        <div className="resume-index" role="group" aria-label="Résumé sections">
+        <div className="resume-index" role="group" aria-label="Resume sections">
           {sections.map(({ name }, i) => (
             <button
               key={name}
@@ -355,7 +355,7 @@ export function Resume() {
             aria-haspopup="dialog"
             onClick={() => setViewerOpen(true)}
           >
-            See full résumé <ArrowUpRight weight="bold" />
+            See full resume <ArrowUpRight weight="bold" />
           </JellyButton>
           <a href={linkedin}>
             LinkedIn <ArrowUpRight weight="bold" />
@@ -364,7 +364,7 @@ export function Resume() {
       </div>
       {viewerOpen && (
         <WindowPanel
-          title="Full Résumé"
+          title="Full Resume"
           className="resume-viewer-dialog"
           close={() => setViewerOpen(false)}
         >
@@ -379,7 +379,7 @@ export function Resume() {
           <iframe
             className="resume-pdf-frame"
             src={resume.pdf.href + "#view=FitH&toolbar=0&navpanes=0"}
-            title="Derek Hertzell full résumé PDF"
+            title="Derek Hertzell full resume PDF"
           />
         </WindowPanel>
       )}

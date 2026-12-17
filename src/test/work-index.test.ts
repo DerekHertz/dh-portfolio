@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import sharp from "sharp";
 import { expect, it } from "vitest";
 import { email, github, linkedin, projectDeck } from "../content";
 // @ts-expect-error The Node build script has no TypeScript declaration.
@@ -9,7 +12,46 @@ const doc = new DOMParser().parseFromString(html, "text/html");
 const links = (root: Element) =>
   [...root.querySelectorAll("a")].map((a) => a.getAttribute("href"));
 
-it("publishes a script-free Work Index with direct contact and résumé links", () => {
+it("spells resume without accents in source, metadata and the Work Index", () => {
+  const accented = /r\u00e9sum|resum\u00e9/i;
+  const files = readdirSync("src", { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name));
+  const matches = ["index.html", ...files].filter((file) =>
+    accented.test(readFileSync(file, "utf8").normalize("NFC")),
+  );
+  if (accented.test(html.normalize("NFC"))) matches.push("/work/index.html");
+  expect(matches).toEqual([]);
+});
+
+it("keeps both handwritten e strokes on the Resume floppy without accents", async () => {
+  const { data, info } = await sharp("public/art/floppy.webp")
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  expect(info).toMatchObject({ width: 749, height: 780, channels: 4 });
+
+  function inkPixels(left: number, right: number, top: number, bottom: number) {
+    let count = 0;
+    for (let y = top; y <= bottom; y++) {
+      for (let x = left; x <= right; x++) {
+        const i = (y * info.width + x) * info.channels;
+        const lightness = (data[i] + data[i + 1] + data[i + 2]) / 3;
+        if (lightness < 130 && data[i + 3] > 200) count++;
+      }
+    }
+    return count;
+  }
+
+  expect([
+    inkPixels(273, 295, 432, 455),
+    inkPixels(470, 493, 411, 435),
+  ]).toEqual([0, 0]);
+  // Each original e contains about 600 ink pixels.
+  expect(inkPixels(256, 299, 463, 504)).toBeGreaterThan(500);
+  expect(inkPixels(458, 503, 442, 484)).toBeGreaterThan(500);
+});
+
+it("publishes a script-free Work Index with direct contact and resume links", () => {
   expect(html).not.toMatch(
     /<script|@gmail\.com|\bgpa\b|\b\d{3}[-. )]+\d{3}[-. ]\d{4}\b/i,
   );
@@ -25,6 +67,9 @@ it("publishes a script-free Work Index with direct contact and résumé links", 
   expect(header.textContent).toContain(
     "I build AI and full-stack products, with a systems engineer’s eye for what can break.",
   );
+  expect(
+    header.querySelector('a[href="/resume/derek-hertzell.pdf"]')?.textContent,
+  ).toBe("Resume PDF");
   expect(links(header)).toEqual(
     expect.arrayContaining([
       "/",

@@ -128,11 +128,21 @@ it.each([
   expect(started).toEqual([]);
 });
 
+it("warms only the first art, distant plane and mask on Projects intent", () => {
+  const started = trackImages();
+  routeIntent("projects").onFocus();
+  expect(started).toEqual([
+    ["/art/deck/RewindRumble.webp", "high"],
+    ["/art/deck/RewindRumble-distant.webp", "high"],
+    ["/art/deck/RewindRumble-zones.webp", "high"],
+  ]);
+});
+
 it.each([
   ["Independent Projects", 3, 3],
   ["OMSCS Coursework", 7, 5],
 ] as const)(
-  "keeps only visible %s illustrations and resolves stock through wraparound",
+  "keeps only visible %s plates through wraparound",
   (name, count, visible) => {
     const { container } = render(<Deck />);
     fireEvent.click(screen.getByRole("tab", { name }));
@@ -140,19 +150,15 @@ it.each([
     for (const direction of ["Next", "Previous"]) {
       const step = screen.getByRole("button", { name: direction + " project" });
       for (let i = 0; i < count; i++) {
-        const fronts = container.querySelectorAll(".card-front > svg");
+        const fronts = container.querySelectorAll(".card-front > img.card-plate");
         expect(fronts).toHaveLength(visible);
-        expect(container.querySelectorAll("#card-shell")).toHaveLength(1);
         expect(container.querySelectorAll(".tagline span")).toHaveLength(10);
         expect(container.querySelectorAll(".front-hook span")).toHaveLength(10);
         for (const front of fronts) {
           expect(front.closest("[hidden]")).toBeNull();
-          expect(front.querySelector(".card-scene path")).toBeTruthy();
-          for (const use of front.querySelectorAll("use")) {
-            expect(
-              container.querySelector(use.getAttribute("href")!),
-            ).toBeTruthy();
-          }
+          const id = front.closest(".trading-card")?.getAttribute("data-project");
+          expect(front).toHaveAttribute("src", "/art/deck/" + id + ".webp");
+          expect(front.parentElement?.querySelector(".card-rim")).toBeTruthy();
         }
         seen.add(
           container
@@ -177,6 +183,7 @@ it("mounts only the flipped capture immediately and restores spec sheet focus", 
   const captures = () => container.querySelectorAll('img[src^="/art/cards/"]');
   expect(captures()).toHaveLength(0);
   expect(container.querySelector(".card-back > svg")).toBeNull();
+  expect(container.querySelector(".card-back > .card-rim")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "After Class" }));
   expect(captures()).toHaveLength(1);
   expect(captures()[0]).toHaveAttribute("width", "1440");

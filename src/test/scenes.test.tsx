@@ -696,7 +696,9 @@ it("cycles ten projects with the approved back, spec and public links for each",
     name: "Independent Projects",
     selected: true,
   });
-  expect(document.querySelectorAll(".card-front > svg")).toHaveLength(3);
+  expect(document.querySelectorAll(".card-front > .card-plate")).toHaveLength(
+    3,
+  );
   for (const [i, card] of projectDeck.entries()) {
     if (i === 3)
       await user.click(screen.getByRole("tab", { name: "OMSCS Coursework" }));
@@ -714,9 +716,13 @@ it("cycles ten projects with the approved back, spec and public links for each",
     expect(
       document.querySelector(".front-hook [aria-hidden=false]")?.textContent,
     ).toBe(card.hook);
-    expect(front.querySelector("img")).toBeNull();
+    expect(front.querySelector(".card-effect")).toHaveTextContent(card.effectCopy);
+    expect(front.querySelector("img.card-plate")).toHaveAttribute(
+      "src",
+      "/art/deck/" + card.id + ".webp",
+    );
     expect(
-      [...front.querySelectorAll(".card-lettering text")]
+      [...front.querySelectorAll(".card-lettering span")]
         .map((row) => row.textContent)
         .join(" "),
     ).toBe(card.name);

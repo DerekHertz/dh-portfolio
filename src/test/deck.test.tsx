@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
-import { afterEach, expect, it } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
 import { DeskTitle } from "../scenes/Desk";
@@ -31,14 +37,14 @@ it("switches collections with roving focus and resets the visible card and back"
   expect(coursework).toHaveFocus();
   expect(coursework.tabIndex).toBe(0);
   expect(independent.tabIndex).toBe(-1);
-  expect(container.querySelector(".card-back > svg")).toBeNull();
+  expect(container.querySelector(".card-back > .card-rim")).toBeNull();
   expect(
     screen.getByRole("heading", { name: "TCP File Transfer" }),
   ).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Previous project" }));
   await user.click(screen.getByRole("button", { name: "MapReduce" }));
   await user.click(independent);
-  expect(container.querySelector(".card-back > svg")).toBeNull();
+  expect(container.querySelector(".card-back > .card-rim")).toBeNull();
   expect(screen.getByRole("heading", { name: "Rewind Rumble" })).toBeVisible();
   for (const key of ["ArrowLeft", "ArrowRight", "End", "Home"]) {
     await user.keyboard(`{${key}}`);
@@ -51,7 +57,7 @@ it("switches collections with roving focus and resets the visible card and back"
   }
 });
 
-it("prints ten native acrylic fronts with serials, two tags and product-only captures", () => {
+it("prints ten native foil fronts with serials, two tags and product-only captures", () => {
   const tags = [
     ["RUST PHYSICS", "LOCAL WI-FI"],
     ["TLA+ VERIFIED", "FRAME RECALL"],
@@ -66,30 +72,26 @@ it("prints ten native acrylic fronts with serials, two tags and product-only cap
   ];
   const { container } = render(<Deck />);
   expect(container.querySelectorAll(".card-back img")).toHaveLength(0);
-  expect(container.querySelectorAll(".card-front :is(img,image)")).toHaveLength(
-    0,
+  expect(container.querySelector(".deck")).toHaveAttribute(
+    "data-gpu",
+    "fallback",
   );
-  expect(container.querySelector("#card-prism polygon")).toBeTruthy();
   const next = screen.getByRole("button", { name: "Next project" });
   projectDeck.forEach((card, i) => {
     if (i === 3)
       fireEvent.click(screen.getByRole("tab", { name: "OMSCS Coursework" }));
-    expect(container.querySelectorAll(".card-front > svg")).toHaveLength(
-      i < 3 ? 3 : 5,
-    );
+    expect(
+      container.querySelectorAll(".card-front > .card-plate"),
+    ).toHaveLength(i < 3 ? 3 : 5);
     const front = container.querySelector('.card-front[aria-pressed="true"]')!;
     expect(front).toHaveAttribute("aria-label", card.name);
-    const artwork = front.querySelector("svg");
-    expect(artwork).toHaveAttribute("viewBox", "0 0 529 816");
-    expect(artwork?.querySelector('[fill="url(#card-prism)"]')).toBeTruthy();
-    expect(artwork?.querySelector(".card-scene path")).toBeTruthy();
+    const plate = front.querySelector("img.card-plate");
+    expect(plate).toHaveAttribute("src", "/art/deck/" + card.id + ".webp");
+    expect(plate).toHaveAttribute("alt", "");
+    expect(plate).toHaveAttribute("draggable", "false");
     const lettering = front.querySelector(".card-lettering")!;
-    expect(lettering).toHaveAttribute("fill", "#fffaf2");
-    expect(lettering).toHaveAttribute("stroke", "#1b102d");
-    expect(lettering).toHaveAttribute("paint-order", "stroke");
-    expect(lettering.querySelector("[textLength], [lengthAdjust]")).toBeNull();
     expect(
-      [...lettering.querySelectorAll("text")].map((row) => row.textContent),
+      [...lettering.querySelectorAll("span")].map((row) => row.textContent),
     ).toEqual(
       [
         ["Rewind", "Rumble"],
@@ -104,15 +106,21 @@ it("prints ten native acrylic fronts with serials, two tags and product-only cap
         ["MapReduce"],
       ][i],
     );
-    expect(artwork?.querySelector(".card-number")?.textContent).toBe(
-      i < 3 ? "DH-00" + (i + 1) : i < 6 ? "CS 6200" : "CS 6210",
+    expect(front.querySelector(".card-number")).toHaveTextContent(
+      "No. " + String(i + 1).padStart(3, "0"),
+    );
+    expect(front.querySelector(".card-rank")).toHaveTextContent(card.rank);
+    expect(front.querySelector(".card-effect")).toHaveTextContent(
+      card.effectCopy,
     );
     expect(
-      [...front.querySelectorAll(".card-tags text")].map(
+      [...front.querySelectorAll(".card-tags span")].map(
         (tag) => tag.textContent,
       ),
     ).toEqual(tags[i]);
-    expect(front).toHaveAccessibleDescription(tags[i].join(" · "));
+    expect(front).toHaveAccessibleDescription(
+      `No. ${card.slotNo}. Rank ${card.rank}. ${card.effectCopy} ${tags[i].join(" · ")}`,
+    );
     fireEvent.click(front);
     const shot = front.nextElementSibling?.querySelector("img");
     if (i < 3) {
@@ -128,10 +136,10 @@ it("prints ten native acrylic fronts with serials, two tags and product-only cap
   });
 });
 
-it("frames every back in the front's acrylic shell, prism and glints", () => {
+it("frames every back in the front's prismatic rim", () => {
   const { container } = render(<Deck />);
   const next = screen.getByRole("button", { name: "Next project" });
-  expect(container.querySelector(".card-back > svg")).toBeNull();
+  expect(container.querySelector(".card-back > .card-rim")).toBeNull();
   projectDeck.forEach((card, i) => {
     if (i === 3)
       fireEvent.click(screen.getByRole("tab", { name: "OMSCS Coursework" }));
@@ -139,20 +147,23 @@ it("frames every back in the front's acrylic shell, prism and glints", () => {
       container.querySelector('.card-front[aria-pressed="true"]')!,
     );
     const back = container.querySelector('.card-back[aria-hidden="false"]')!;
-    const frame = back.querySelector(":scope > svg");
-    expect(frame).toHaveAttribute("viewBox", "0 0 529 816");
-    expect(frame).toHaveAttribute("aria-hidden", "true");
-    expect(frame?.querySelector('use[href="#card-shell"]')).toBeTruthy();
-    expect(frame?.querySelector('[fill="url(#card-prism)"]')).toBeTruthy();
-    expect(frame?.querySelector('[fill="url(#card-etch)"]')).toBeTruthy();
-    expect(frame?.querySelector('use[href="#card-shine"]')).toBeTruthy();
+    expect(back.querySelector(":scope > .card-rim")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(back.querySelector(".card-head .serial")).toHaveTextContent(
+      "NO. " +
+        card.slotNo +
+        " · " +
+        (card.kind === "coursework" ? card.course : "SPECIFIED SLOT"),
+    );
     expect(back.querySelector(".card-title")).toHaveTextContent(card.name);
     expect(back.querySelector(".card-print p")).not.toBeEmptyDOMElement();
     fireEvent.click(next);
   });
 });
 
-it("leaves the back transparent behind the acrylic frame", () => {
+it("leaves the back transparent behind the foil frame", () => {
   const css = readFileSync("src/scenes/deck.css", "utf8");
   expect(css.match(/\.card-back\s*\{[^}]*background(?:-image)?:/)).toBeNull();
 });
@@ -207,4 +218,50 @@ it.each([
       (el) => el.textContent,
     ),
   ).toEqual(lines);
+});
+
+it("requests low-power WebGPU and keeps the plate on adapter refusal", async () => {
+  const requestAdapter = vi.fn().mockResolvedValue(null);
+  vi.stubGlobal("navigator", { gpu: { requestAdapter } });
+  try {
+    const { container } = render(<Deck />);
+    await waitFor(() =>
+      expect(requestAdapter).toHaveBeenCalledWith({
+        powerPreference: "low-power",
+      }),
+    );
+    expect(requestAdapter).toHaveBeenLastCalledWith();
+    await waitFor(() =>
+      expect(container.querySelector(".card-gpu")).toBeNull(),
+    );
+    expect(container.querySelector(".deck")).toHaveAttribute(
+      "data-gpu",
+      "fallback",
+    );
+    expect(container.querySelector(".card-plate")).toBeInTheDocument();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+it("keeps reduced motion static even with WebGPU available", () => {
+  const requestAdapter = vi.fn();
+  vi.stubGlobal("navigator", { gpu: { requestAdapter } });
+  vi.stubGlobal("matchMedia", () => ({
+    matches: true,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  try {
+    const { container } = render(<Deck />);
+    expect(container.querySelector(".deck")).toHaveAttribute(
+      "data-gpu",
+      "reduced",
+    );
+    expect(container.querySelector(".card-gpu")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Flip card" }));
+    expect(container.querySelector(".card-gpu")).toBeNull();
+    expect(requestAdapter).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

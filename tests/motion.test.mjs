@@ -10,7 +10,14 @@ before(async () => {
   server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
   browser = await chromium.launch({
     ignoreDefaultArgs: ["--hide-scrollbars", "--enable-unsafe-swiftshader"],
-    args: ["--enable-gpu", "--disable-software-rasterizer"],
+    args: [
+      "--enable-gpu",
+      "--disable-software-rasterizer",
+      // Windows headless shell lacks dxil.dll. Use Dawn's hardware FXC path.
+      ...(process.platform === "win32"
+        ? ["--disable-dawn-features=use_dxc"]
+        : []),
+    ],
   });
 });
 after(async () => {
@@ -447,7 +454,7 @@ for (const motion of ["reduce", "no-preference"]) {
             if (i) await page.mouse.click(x + width / 2, y + height / 2);
             const label = projectLabel(start + (i % count));
             assert.equal(
-              await page.locator(".card-front > svg").count(),
+              await page.locator(".card-front > .card-plate").count(),
               Math.min(count, 5),
             );
             assert.equal(
@@ -657,7 +664,15 @@ async function flipInPlace(page) {
             after: box.toJSON(),
           };
       }
-    } while (turn.getAnimations().some((a) => a.playState === "running"));
+    } while (
+      turn.getAnimations().some((a) => a.playState === "running") ||
+      document.querySelector(
+        '.deck[data-gpu="ready"] canvas:is([data-moving],:not([data-side="back"]))',
+      )
+    );
+    await Promise.all(
+      turn.getAnimations({ subtree: true }).map((a) => a.finished),
+    );
     return null;
   }, before);
   assert.equal(shifted, null, JSON.stringify(shifted));
@@ -739,10 +754,12 @@ async function checkBack(card, index) {
   );
 }
 
-async function nightCorners(front) {
-  const shot = await front.screenshot({
-    style: `.trading-card[data-offset="0"] {background:#151634; border-radius:0}
-    .trading-card[data-offset="0"] .card-front {box-shadow:none;outline:none}`,
+async function nightCorners(face) {
+  const shot = await face.screenshot({
+    // Keep the mobile navigation shadow off the color reference.
+    style: `.nav {visibility:hidden}
+    .trading-card[data-offset="0"]::before {content:"";position:absolute;inset:-4px;background:#151634}
+    .trading-card[data-offset="0"] :is(.card-front,.card-back) {box-shadow:none;outline:none}`,
   });
   const { data, info } = await sharp(shot)
     .removeAlpha()
@@ -755,7 +772,606 @@ async function nightCorners(front) {
     }
 }
 
-test("full-bleed fronts turn in place and focused flip-back clears every title", async (t) => {
+test("active foil renders on low-power WebGPU, follows tilt and recovers after device loss", async (t) => {
+  const page = await opticalPage(t, "no-preference");
+  await page.addInitScript(() => {
+    const adapter = GPU.prototype.requestAdapter;
+    GPU.prototype.requestAdapter = function (options) {
+      window.preference = options?.powerPreference;
+      return adapter.call(this, options);
+    };
+    const device = GPUAdapter.prototype.requestDevice;
+    GPUAdapter.prototype.requestDevice = async function (options) {
+      window.foilDevice = await device.call(this, options);
+      return window.foilDevice;
+    };
+  });
+  await page.goto(server.resolvedUrls.local[0] + "#projects");
+  const canvas = page.locator(
+    '.deck[data-gpu="ready"] .card-gpu[data-backend="webgpu"]',
+  );
+  await canvas.waitFor({ timeout: 8000 });
+  assert.equal(await page.evaluate(() => window.preference), "low-power");
+  assert.equal(await canvas.getAttribute("data-card"), "RewindRumble");
+  const sample = () =>
+    canvas.evaluate(async (el) => {
+      // Read the drawing buffer before presentation, independent of CSS transforms.
+      await new Promise(requestAnimationFrame);
+      const copy = document.createElement("canvas");
+      copy.width = 48;
+      copy.height = 72;
+      const ctx = copy.getContext("2d");
+      ctx.drawImage(el, 0, 0, 48, 72);
+      return [...ctx.getImageData(0, 0, 48, 72).data];
+    });
+  const anchors = page.locator(".intro,.deck,.paging,footer");
+  const boxes = () =>
+    anchors.evaluateAll((nodes) =>
+      nodes.map((el) => el.getBoundingClientRect().toJSON()),
+    );
+  async function checkTilt(side) {
+    assert.equal(await canvas.getAttribute("data-side"), side);
+    assert.equal(await page.locator(".card-gpu").count(), 1);
+    const box = await page.locator(".deck").boundingBox();
+    const initial = await boxes();
+    await canvas.evaluate((el) => {
+      window.resizes = 0;
+      window.resizeWatch = new MutationObserver(
+        (records) => (window.resizes += records.length),
+      );
+      window.resizeWatch.observe(el, { attributeFilter: ["width", "height"] });
+    });
+    const before = await sample();
+    assert.equal(before[(36 * 48 + 24) * 4 + 3], 255);
+    for (const pixel of [0, 47, 48 * 71, 48 * 72 - 1])
+      assert.equal(before[pixel * 4 + 3], 0);
+    await page.mouse.move(box.x + box.width * 0.88, box.y + box.height * 0.18);
+    await page.waitForTimeout(450);
+    const after = await sample();
+    const delta =
+      before.reduce((sum, v, i) => sum + Math.abs(v - after[i]), 0) /
+      before.length;
+    assert.ok(delta > 4, "mean canvas channel change " + delta);
+    assert.deepEqual(await boxes(), initial);
+    assert.equal(
+      await page.evaluate(() => {
+        window.resizeWatch.disconnect();
+        return window.resizes;
+      }),
+      0,
+    );
+    t.diagnostic(side + " mean channel change " + delta.toFixed(2));
+  }
+  const original = await canvas.elementHandle();
+  await checkTilt("front");
+  await page.getByRole("button", { name: "Flip card" }).click();
+  await page
+    .locator('.deck[data-gpu="ready"] canvas[data-side="back"]')
+    .waitFor();
+  await page
+    .locator("[data-back=true] .card-turn")
+    .evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  await checkTilt("back");
+  assert.ok(
+    await original.evaluate((el) => el === document.querySelector(".card-gpu")),
+  );
+  const box = await page.locator(".deck").boundingBox();
+  for (const edge of [0.01, 0.99]) {
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height * edge);
+    await page.waitForTimeout(450);
+    const pixels = await sample();
+    // A scissoring front exposes a band of pearl paper inside the dark back.
+    for (let y = 12; y < 60; y++) {
+      let white = 0;
+      for (let x = 19; x < 29; x++) {
+        const i = (y * 48 + x) * 4;
+        assert.equal(pixels[i + 3], 255);
+        if (Math.min(...pixels.slice(i, i + 3)) > 190) white++;
+      }
+      assert.ok(white < 7, "exposed front at row " + y);
+    }
+  }
+  await page.evaluate(() => window.foilDevice.destroy());
+  await page.waitForFunction((el) => !el.isConnected, original);
+  await canvas.waitFor();
+  assert.equal(await canvas.getAttribute("data-side"), "back");
+  await checkBack(page.locator("[data-back=true] .card-back"), 0);
+  await page.getByRole("button", { name: "Next project" }).click();
+  await page
+    .locator('canvas[data-card="after-class"][data-side="front"]')
+    .waitFor();
+  await page.evaluate(() => window.foilDevice.destroy());
+  await page
+    .locator(
+      '.deck[data-gpu="ready"] canvas[data-backend="webgl2"][data-card="after-class"]',
+    )
+    .waitFor();
+});
+
+test("swipes, inspect orbit and sound follow the active stack and pause for the spec", async (t) => {
+  const page = await opticalPage(t, "no-preference");
+  page.setDefaultTimeout(6000);
+  await page.addInitScript(() => {
+    window.bursts = 0;
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      window.bursts++;
+      return start.apply(this, args);
+    };
+    window.frames = 0;
+    const submit = GPUQueue.prototype.submit;
+    GPUQueue.prototype.submit = function (...args) {
+      window.frames++;
+      return submit.apply(this, args);
+    };
+  });
+  await page.goto(server.resolvedUrls.local[0] + "#projects");
+  const surface = page.locator('.deck[data-gpu="ready"] canvas');
+  await surface.waitFor();
+  const front = page.locator('.card-front[aria-pressed="true"]');
+  const { x, y, width, height } = await front.boundingBox();
+  const center = () => page.mouse.move(x + width / 2, y + height / 2);
+  for (const id of ["after-class", "UnderWraps"]) {
+    await center();
+    await page.mouse.down();
+    await page.mouse.move(x + width * 0.14, y + height * 0.4, { steps: 4 });
+    await page.mouse.up();
+    await page
+      .locator('canvas[data-card="' + id + '"][data-side="front"]')
+      .waitFor();
+    assert.equal(await front.getAttribute("aria-hidden"), "false");
+  }
+  assert.equal(await page.evaluate(() => window.bursts), 0);
+  await page.getByRole("button", { name: "Sound", exact: true }).click();
+  await center();
+  await page.mouse.down();
+  const inspect = page.locator(".inspect-key");
+  await page.locator('.inspect-key[aria-pressed="true"]').waitFor();
+  await page.mouse.move(x + width * 0.7, y + height * 0.25, { steps: 5 });
+  await page.mouse.up();
+  assert.equal(await inspect.getAttribute("aria-pressed"), "true");
+  assert.ok((await page.evaluate(() => window.bursts)) > 0);
+  await page.keyboard.press("Escape");
+  assert.equal(await inspect.getAttribute("aria-pressed"), "false");
+  await page.keyboard.press("i");
+  assert.equal(await inspect.getAttribute("aria-pressed"), "true");
+  await inspect.click();
+  await page.locator(".paging .spec-key").click();
+  await page.locator("dialog[open]").waitFor();
+  const paused = await page.evaluate(() => window.frames);
+  await page.waitForTimeout(120);
+  assert.equal(await page.evaluate(() => window.frames), paused);
+  await page.keyboard.press("Escape");
+  await page.waitForFunction((count) => window.frames > count, paused);
+});
+
+function disable3d() {
+  Object.defineProperty(navigator, "gpu", { value: undefined });
+  const context = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (kind, ...options) {
+    if (kind === "webgl2" && this.classList.contains("card-gpu")) return null;
+    return context.call(this, kind, ...options);
+  };
+}
+
+async function openDeck(
+  t,
+  renderer,
+  viewport = { width: 1440, height: 900 },
+  init,
+) {
+  const page = await browser.newPage({
+    viewport,
+    hasTouch: true,
+    reducedMotion: renderer === "reduced" ? "reduce" : "no-preference",
+  });
+  t.after(() => page.close());
+  page.setDefaultTimeout(6000);
+  await page.route("https://api.open-meteo.com/**", (r) => r.abort());
+  if (init) await page.addInitScript(init, renderer);
+  if (renderer === "fallback") await page.addInitScript(disable3d);
+  if (renderer === "webgl2")
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, "gpu", { value: undefined }),
+    );
+  await page.goto(server.resolvedUrls.local[0] + "#projects");
+  const gpu = renderer === "webgpu" || renderer === "webgl2";
+  await page
+    .locator(
+      gpu
+        ? `.deck[data-gpu="ready"] canvas[data-backend="${renderer}"]`
+        : `.deck[data-gpu="${renderer}"]`,
+    )
+    .waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  return page;
+}
+
+// Read the first card's actual draw uniforms independently of the DOM transform.
+function recordSlab(renderer) {
+  if (renderer === "webgpu") {
+    const write = GPUQueue.prototype.writeBuffer;
+    GPUQueue.prototype.writeBuffer = function (buffer, offset, data, ...args) {
+      if (data instanceof Float32Array && data.length === 64 && data[36] === 0)
+        window.slab = {
+          mvp: data.slice(0, 16),
+          depth: data[40],
+          ornate: data[47],
+        };
+      return write.call(this, buffer, offset, data, ...args);
+    };
+  } else {
+    const draw = WebGL2RenderingContext.prototype.drawElements;
+    WebGL2RenderingContext.prototype.drawElements = function (...args) {
+      if (this.canvas.classList.contains("card-gpu")) {
+        const program = this.getParameter(this.CURRENT_PROGRAM);
+        const read = (name) => {
+          const location = this.getUniformLocation(program, name);
+          return location && this.getUniform(program, location);
+        };
+        if (read("uCardId") === 0)
+          window.slab = {
+            mvp: read("uMvp"),
+            depth: read("uThickness"),
+            ornate: read("uOrnateAmt"),
+          };
+      }
+      return draw.apply(this, args);
+    };
+  }
+}
+
+async function sampleSlab(page, pixels = false) {
+  return page.locator(".card-gpu").evaluate(async (canvas, pixels) => {
+    await new Promise(requestAnimationFrame);
+    const { mvp, depth, ornate } = window.slab;
+    const matrix = new DOMMatrix(mvp);
+    const rect = canvas.getBoundingClientRect();
+    function project(u, v) {
+      const { x, y, w } = matrix.transformPoint({
+        x: (0.5 - u) * 2.14,
+        y: (0.5 - v) * 3.3,
+        z: -0.014 * depth,
+      });
+      return [(1 + x / w) / 2, (1 - y / w) / 2];
+    }
+    if (pixels) {
+      const copy = document.createElement("canvas");
+      copy.width = canvas.width;
+      copy.height = canvas.height;
+      const ctx = copy.getContext("2d");
+      ctx.drawImage(canvas, 0, 0);
+      const { data } = ctx.getImageData(0, 0, copy.width, copy.height);
+      // Both horizontal strokes of the banner are gold in the same columns.
+      // Isolated gold flecks also occur in the unprinted Voronoi foil.
+      function goldAt(x, y) {
+        const [u, v] = project(x / 600, y / 925);
+        const i =
+          (Math.floor(v * copy.height) * copy.width +
+            Math.floor(u * copy.width)) * 4;
+        return data[i] > 190 && data[i + 1] > 155 && data[i] - data[i + 2] > 30;
+      }
+      let gold = 0;
+      for (let x = 160; x < 440; x++) {
+        if (goldAt(x, 82) && goldAt(x, 122)) gold++;
+      }
+      return { ornate, gold };
+    }
+    const back = document.querySelector('[data-back="true"] .card-back');
+    const marker = document.createElement("i");
+    marker.style.cssText = "position:absolute;width:0;height:0";
+    back.append(marker);
+    const errors = [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ].map(([u, v]) => {
+      marker.style.left = u * 100 + "%";
+      marker.style.top = v * 100 + "%";
+      const point = marker.getBoundingClientRect();
+      const [x, y] = project(u, v);
+      return Math.hypot(
+        point.x - rect.left - rect.width * x,
+        point.y - rect.top - rect.height * y,
+      );
+    });
+    marker.remove();
+    return { transform: getComputedStyle(back).transform, errors };
+  }, pixels);
+}
+
+for (const renderer of ["webgpu", "webgl2"]) {
+  test(`${renderer} flipped controls follow all four slab corners on hover`, async (t) => {
+    const page = await openDeck(t, renderer, undefined, recordSlab);
+    await page.locator('.card-front[aria-pressed="true"]').tap();
+    await page.locator('canvas[data-side="back"]').waitFor();
+    const box = await page.locator(".deck").boundingBox();
+    const rest = await sampleSlab(page);
+    await page.mouse.move(box.x + box.width * 0.88, box.y + box.height * 0.18);
+    await page.waitForTimeout(450);
+    const tilt = await sampleSlab(page);
+    for (const { transform, errors } of [rest, tilt]) {
+      assert.ok(Math.max(...errors) <= 2, JSON.stringify(errors));
+      assert.match(transform, /^matrix3d\(/);
+    }
+    assert.notEqual(tilt.transform, rest.transform);
+    t.diagnostic(
+      "max corner error " +
+        Math.max(...rest.errors, ...tilt.errors).toFixed(3) +
+        "px",
+    );
+  });
+
+  test(`${renderer} flipped foil reveals the gold banner only in Inspect`, async (t) => {
+    const page = await openDeck(t, renderer, undefined, recordSlab);
+    await page.locator('.card-front[aria-pressed="true"]').tap();
+    await page.locator('canvas[data-side="back"]').waitFor();
+    await page.waitForTimeout(350);
+    const rest = await sampleSlab(page, true);
+    await page.locator(".inspect-key").press("Enter");
+    await page.locator("canvas.card-gpu[data-moving]").waitFor();
+    await page.waitForTimeout(350);
+    const orbit = await sampleSlab(page, true);
+    t.diagnostic(JSON.stringify({ rest, orbit }));
+    assert.equal(rest.gold, 0);
+    assert.ok(orbit.gold > 50);
+    assert.equal(rest.ornate, 0);
+    assert.equal(orbit.ornate, 1);
+  });
+
+  test(`${renderer} drag and inspect leave no stationary front shadow`, async (t) => {
+    const page = await openDeck(t, renderer);
+    const front = page.locator('.card-front[aria-pressed="true"]');
+    const shadow = () =>
+      front.evaluate((el) => getComputedStyle(el, "::before").opacity);
+    const { x, y, width, height } = await front.boundingBox();
+    const cx = x + width / 2;
+    const cy = y + height / 2;
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(cx - 175, cy);
+    await page.locator(".deck canvas[data-moving]").waitFor();
+    const drag = await shadow();
+    await page.mouse.up();
+    await page
+      .locator('.deck canvas[data-card="after-class"]:not([data-moving])')
+      .waitFor();
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.locator('.inspect-key[aria-pressed="true"]').waitFor();
+    await page.mouse.move(cx + 105, cy - 65, { steps: 5 });
+    const orbit = await shadow();
+    await page.mouse.up();
+    assert.deepEqual({ drag, orbit }, { drag: "0", orbit: "0" });
+  });
+
+  test(`${renderer} vertical drag hides flipped controls until settled`, async (t) => {
+    const page = await openDeck(t, renderer);
+    await page.getByLabel("Next project").click();
+    await page
+      .locator('canvas[data-card="after-class"]:not([data-moving])')
+      .waitFor();
+    await page.locator('.card-front[aria-pressed="true"]').tap();
+    const back = page.locator('[data-back="true"] .card-back');
+    const settled = () =>
+      page.waitForFunction(() => {
+        const el = document.querySelector('[data-back="true"] .card-back');
+        return (
+          document.querySelector(
+            '.deck canvas[data-side="back"]:not([data-moving])',
+          ) &&
+          getComputedStyle(el).opacity === "1" &&
+          getComputedStyle(el).pointerEvents === "auto"
+        );
+      });
+    await settled();
+    const { x, y, width, height } = await back
+      .locator(".card-demo")
+      .boundingBox();
+    await page.mouse.move(x + width / 2, y + height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x + width / 2, y + height / 2 + 175, { steps: 4 });
+    const during = await back.evaluate(async (el) => {
+      await new Promise(requestAnimationFrame);
+      const { opacity, pointerEvents } = getComputedStyle(el);
+      return {
+        moving: !!document.querySelector(".deck canvas[data-moving]"),
+        opacity,
+        pointerEvents,
+      };
+    });
+    await page.mouse.up();
+    assert.deepEqual(during, {
+      moving: true,
+      opacity: "0",
+      pointerEvents: "none",
+    });
+    await settled();
+    const link = back.getByRole("link").first();
+    const destination = await link.evaluate((a) => a.href);
+    await page.context().route(destination, (r) => r.fulfill({ body: "OK" }));
+    const [popup] = await Promise.all([page.waitForEvent("popup"), link.tap()]);
+    assert.equal(popup.url(), destination);
+    await popup.close();
+    await back.locator(".spec-key").tap();
+    await page.getByRole("dialog").waitFor();
+  });
+}
+
+for (const renderer of ["webgpu", "webgl2", "fallback", "reduced"]) {
+  test(`${renderer} touch swipes from Rewind Rumble at 390px follow deck order`, async (t) => {
+    const page = await openDeck(t, renderer, { width: 390, height: 844 });
+    const touch = await page.context().newCDPSession(page);
+    const active = page.locator('.trading-card[data-offset="0"]');
+    const { x, y, width, height } = await active.boundingBox();
+    const start = { x: x + width / 2, y: y + height / 2 };
+    async function swipe(dx) {
+      assert.equal(await active.getAttribute("data-project"), "RewindRumble");
+      await touch.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [start],
+      });
+      await touch.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: start.x + dx, y: start.y }],
+      });
+      await touch.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+      });
+      await page
+        .locator('[data-project="RewindRumble"][data-offset="0"]')
+        .waitFor({ state: "detached" });
+      return active.getAttribute("data-project");
+    }
+    assert.equal(await swipe(-105), "after-class");
+    await page.getByLabel("Previous project").click();
+    await page
+      .locator('[data-project="RewindRumble"][data-offset="0"]')
+      .waitFor();
+    assert.equal(await swipe(105), "UnderWraps");
+  });
+}
+
+for (const renderer of ["webgpu", "fallback"]) {
+  test(
+    "card back actions keep visible keyboard focus over " + renderer + " glass",
+    async (t) => {
+      const page = await opticalPage(t, "no-preference");
+      if (renderer === "fallback") await page.addInitScript(disable3d);
+      await page.goto(server.resolvedUrls.local[0] + "#projects");
+      await page.evaluate(() => document.fonts.ready);
+      for (const viewport of deskViewports) {
+        await page.setViewportSize(viewport);
+        for (const time of ["Day", "Night"]) {
+          await setSky(page, time, "clear");
+          for (const index of [0, 3]) {
+            await selectCollection(page, index);
+            await page.mouse.move(0, 0);
+            await page.locator('.card-front[aria-pressed="true"]').focus();
+            const flip = await flipInPlace(page);
+            if (renderer === "webgpu")
+              await page
+                .locator('.deck[data-gpu="ready"] canvas[data-side="back"]')
+                .waitFor();
+            const actions = page.locator(
+              "[data-back=true] .card-print :is(a, .spec-key)",
+            );
+            assert.equal(await actions.count(), index === 0 ? 3 : 2);
+            for (const action of [flip, ...(await actions.all())]) {
+              if (action !== flip) await page.keyboard.press("Tab");
+              assert.ok(
+                await action.evaluate((el) => el.matches(":focus-visible")),
+              );
+              const { x, y, height } = await action.boundingBox();
+              const offset = await action.evaluate((el) => {
+                const style = getComputedStyle(el);
+                return (
+                  parseFloat(style.outlineOffset) +
+                  parseFloat(style.outlineWidth) / 2
+                );
+              });
+              // Compare the painted ring with the glass at the same five pixels.
+              const clip = {
+                x: Math.floor(x - offset),
+                y: Math.floor(y + height / 2) - 2,
+                width: 1,
+                height: 5,
+              };
+              const sample = async (style) =>
+                sharp(await page.screenshot({ clip, style }))
+                  .removeAlpha()
+                  .raw()
+                  .toBuffer();
+              const ring = await sample();
+              const glass = await sample(
+                ":focus-visible { outline-color: transparent !important }",
+              );
+              let min = Infinity;
+              for (let i = 0; i < ring.length; i += 3) {
+                const a = luminance(ring.subarray(i, i + 3)) + 0.05;
+                const b = luminance(glass.subarray(i, i + 3)) + 0.05;
+                min = Math.min(min, Math.max(a / b, b / a));
+              }
+              const result = `${viewport.width} ${time} ${(await action.getAttribute("aria-label")) || (await action.innerText())} ${min.toFixed(2)}:1`;
+              t.diagnostic(result);
+              assert.ok(min >= 6, result);
+            }
+          }
+        }
+      }
+    },
+  );
+}
+test("fallback tilt moves the reflection across the card back interior", async (t) => {
+  const page = await opticalPage(t, "no-preference");
+  await page.addInitScript(disable3d);
+  await page.goto(server.resolvedUrls.local[0] + "#projects");
+  await page
+    .locator('.deck[data-gpu="fallback"] .card-front[aria-pressed="true"]')
+    .focus();
+  await page.evaluate(() => document.fonts.ready);
+  await flipInPlace(page);
+  const back = page.locator("[data-back=true] .card-back");
+  await back.locator("img").evaluate((el) => el.decode());
+  // Hold the angle steady so moving text and borders cannot fake a reflection.
+  await page.addStyleTag({
+    content: ".card-back { transform: rotateY(180deg) !important }",
+  });
+  const { x, y, width, height } = await back.boundingBox();
+  const clip = {
+    x: Math.round(x + width * 0.1),
+    y: Math.round(y + height * 0.1),
+    width: Math.round(width * 0.8),
+    height: Math.round(height * 0.8),
+  };
+  const sample = async () =>
+    sharp(await page.screenshot({ clip }))
+      .removeAlpha()
+      .raw()
+      .toBuffer();
+  const before = await sample();
+  await page.mouse.move(x + width * 0.88, y + height * 0.18);
+  await page.waitForFunction(
+    () =>
+      parseFloat(
+        document.querySelector(".deck").style.getPropertyValue("--tilt-y"),
+      ) > 6,
+  );
+  const after = await sample();
+  const delta =
+    before.reduce((sum, v, i) => sum + Math.abs(v - after[i]), 0) /
+    before.length;
+  t.diagnostic("fallback interior mean channel change " + delta.toFixed(2));
+  assert.ok(delta > 4, "fallback interior mean channel change " + delta);
+});
+
+test("static plates survive unavailable WebGPU and reduced motion", async (t) => {
+  const page = await opticalPage(t, "no-preference");
+  await page.addInitScript(disable3d);
+  await page.goto(server.resolvedUrls.local[0] + "#projects");
+  await page
+    .locator('.deck[data-gpu="fallback"] .card-plate')
+    .first()
+    .evaluate((el) => el.decode());
+  const front = page.locator('.card-front[aria-pressed="true"]');
+  await front.hover({ position: { x: 40, y: 60 } });
+  await page.waitForFunction(() =>
+    getComputedStyle(
+      document.querySelector('.card-front[aria-pressed="true"]'),
+    ).transform.startsWith("matrix3d"),
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.locator('.deck[data-gpu="reduced"]').waitFor();
+  assert.equal(
+    await front.evaluate((el) => getComputedStyle(el).transform),
+    "none",
+  );
+  assert.equal(await page.locator(".card-gpu").count(), 0);
+});
+
+test("recessed fronts turn in place and focused flip-back clears every title", async (t) => {
   const page = await opticalPage(t);
   await page.goto(server.resolvedUrls.local[0] + "#projects");
   await page.evaluate(() => document.fonts.ready);
@@ -763,7 +1379,6 @@ test("full-bleed fronts turn in place and focused flip-back clears every title",
     await page.setViewportSize(viewport);
     for (const time of ["Day", "Night"]) {
       await setSky(page, time, "clear");
-      assert.ok(await page.locator("#card-prism polygon").count());
       for (const reducedMotion of ["reduce", "no-preference"]) {
         await page.emulateMedia({ reducedMotion });
         for (let index = 0; index < 10; index++) {
@@ -771,60 +1386,71 @@ test("full-bleed fronts turn in place and focused flip-back clears every title",
           const fronts = page.locator(".card-front");
           assert.equal(await fronts.count(), index < 3 ? 3 : 7);
           const front = fronts.nth(index < 3 ? index : index - 3);
-          assert.equal(await front.locator("img,image").count(), 0);
+          assert.equal(await front.locator("img.card-plate").count(), 1);
           assert.equal(await front.getAttribute("aria-pressed"), "true");
-          const fit = await front.evaluate((el, index) => {
-            const art = el.querySelector("svg");
+          const fit = await front.evaluate(async (el, card) => {
+            const art = el.querySelector(".card-plate");
+            await art.decode();
             const root = document.documentElement;
-            const tags = [...art.querySelectorAll(".card-tags text")];
+            const tags = [...el.querySelectorAll(".card-tags span")];
             const frontBox = el.getBoundingClientRect();
             const artBox = art.getBoundingClientRect();
-            const badge = art.querySelector(".card-number");
-            const pill = badge.previousElementSibling.getBoundingClientRect();
-            const mark = art.querySelector("g").getBoundingClientRect();
+            const badge = el.querySelector(".card-number");
             const badgeBox = badge.getBoundingClientRect();
-            const lines = [...art.querySelectorAll(".card-lettering text")];
+            const lines = [...el.querySelectorAll(".card-lettering span")];
             const title = document.querySelector(".orbit-title");
+            const strip = el
+              .querySelector(".card-tags")
+              .getBoundingClientRect();
+            const rim = frontBox.width * 0.028;
+            const inside = (box) =>
+              box.left > frontBox.left + rim &&
+              box.right < frontBox.right - rim &&
+              box.top > frontBox.top + rim &&
+              box.bottom < frontBox.bottom - rim;
             return (
               root.scrollWidth === root.clientWidth &&
               root.scrollHeight === root.clientHeight &&
-              Math.abs(artBox.width - frontBox.width) < 1 &&
-              Math.abs(artBox.height - frontBox.height) < 1 &&
-              art.querySelector('[fill="url(#card-prism)"]') &&
-              art.querySelector(".card-scene path") &&
-              badge.textContent ===
-                (index < 3
-                  ? "DH-00" + (index + 1)
-                  : index < 6
-                    ? "CS 6200"
-                    : "CS 6210") &&
-              badgeBox.left > pill.left &&
-              badgeBox.right < pill.right &&
-              badgeBox.top > pill.top &&
-              badgeBox.bottom < pill.bottom &&
-              lines.length > 0 &&
-              lines.every((line) => {
+              inside(artBox) &&
+              Math.abs(artBox.width / frontBox.width - 524 / 600) < 0.005 &&
+              Math.abs(artBox.height / frontBox.height - 556 / 925) < 0.005 &&
+              badgeBox.bottom < artBox.top &&
+              el.querySelector(".card-rank").textContent.includes(card.rank) &&
+              el
+                .querySelector(".card-effect")
+                .textContent.includes(card.effectCopy) &&
+              strip.top > artBox.bottom &&
+              art.src.endsWith("/art/deck/" + card.id + ".webp") &&
+              getComputedStyle(
+                el.querySelector(".card-rim"),
+              ).backgroundImage.includes("conic-gradient") &&
+              badge.textContent === "No. " + card.slotNo &&
+              inside(badgeBox) &&
+              lines.length === card.artLines.length &&
+              lines.every((line, i) => {
                 const box = line.getBoundingClientRect();
-                const unit = artBox.width / 529;
                 return (
-                  !line.hasAttribute("textLength") &&
-                  !line.hasAttribute("lengthAdjust") &&
-                  getComputedStyle(line).fill === "rgb(255, 250, 242)" &&
-                  box.left >= artBox.left + 52 * unit &&
-                  box.right <= artBox.left + 477 * unit &&
-                  (box.top > mark.bottom || box.left > mark.right) &&
-                  (box.top > pill.bottom || box.right < pill.left)
+                  line.textContent === card.artLines[i] &&
+                  inside(box) &&
+                  box.left > badgeBox.right &&
+                  box.right <
+                    el.querySelector(".card-rank").getBoundingClientRect()
+                      .left &&
+                  box.bottom < artBox.top
                 );
               }) &&
               tags.length === 2 &&
-              tags.every(
-                (tag) =>
-                  tag.textContent &&
-                  tag.getBoundingClientRect().bottom <= artBox.bottom,
-              ) &&
-              art.querySelector(".card-lettering").getBoundingClientRect()
-                .bottom <
-                art.querySelector(".card-orbit").getBoundingClientRect().top &&
+              inside(strip) &&
+              tags.every((tag, i) => {
+                const box = tag.getBoundingClientRect();
+                return (
+                  tag.textContent === card.tags[i] &&
+                  box.left >= strip.left &&
+                  box.right <= strip.right &&
+                  box.top >= strip.top &&
+                  box.bottom <= strip.bottom
+                );
+              }) &&
               [...title.querySelectorAll("span")].every(
                 (line) =>
                   line.offsetHeight <
@@ -833,21 +1459,35 @@ test("full-bleed fronts turn in place and focused flip-back clears every title",
               title.getBoundingClientRect().right <=
                 document.documentElement.clientWidth
             );
-          }, index);
+          }, projectDeck[index]);
           assert.ok(
             fit,
             (await front.getAttribute("aria-label")) + " at " + viewport.width,
           );
-          if (
-            time === "Night" &&
-            viewport.width === 390 &&
-            reducedMotion === "reduce"
-          )
+          if (reducedMotion === "no-preference")
+            await page
+              .locator('.deck[data-gpu="ready"] canvas[data-side="front"]')
+              .waitFor();
+          if (time === "Night" && reducedMotion === "reduce")
             await nightCorners(front);
           // Moving focus up from the weather controls can scroll the phone.
           await front.focus();
           const flip = await flipInPlace(page);
-          await checkBack(page.locator("[data-back=true] .card-back"), index);
+          const back = page.locator("[data-back=true] .card-back");
+          if (reducedMotion === "no-preference")
+            await page
+              .locator('.deck[data-gpu="ready"] canvas[data-side="back"]')
+              .waitFor();
+          if (reducedMotion === "reduce")
+            assert.equal(
+              await back.evaluate(
+                (el) => getComputedStyle(el, "::after").display,
+              ),
+              "none",
+            );
+          await checkBack(back, index);
+          if (time === "Night" && reducedMotion === "reduce")
+            await nightCorners(back);
           await flip.press("ArrowRight");
           await page
             .locator(".deck")
@@ -1248,8 +1888,12 @@ for (const viewport of viewports) {
       t.after(() => page.close());
       await page.route("https://api.open-meteo.com/**", (r) => r.abort());
       await page.goto(server.resolvedUrls.local[0] + "#" + route);
-      if (route === "projects")
+      if (route === "projects") {
         await page.getByRole("button", { name: "Next project" }).click();
+        await page
+          .locator('.deck[data-gpu="ready"] canvas[data-card="after-class"]:not([data-moving])')
+          .waitFor({ timeout: 8000 });
+      }
       const button = page.locator(control);
       await button.waitFor();
       await page.evaluate(async () => {
@@ -1280,18 +1924,27 @@ for (const viewport of viewports) {
           }),
         ];
         const samples = [read()];
-        for (let i = 0; i < 2; i++) {
+        const canvas = document.querySelector(".deck .card-gpu");
+        for (const side of ["back", "front"]) {
+          let turning = false;
+          const start = performance.now();
           trigger.click();
           do {
             await new Promise(requestAnimationFrame);
             samples.push(read());
+            if (canvas?.dataset.side === "turning") turning = true;
+            if (performance.now() - start > 5000)
+              throw new Error("Transition did not settle on " + side);
           } while (
+            (canvas && canvas.dataset.side !== side) ||
             document
               .getAnimations()
               .some(
                 (a) => a instanceof CSSTransition && a.playState === "running",
               )
           );
+          if (canvas && !turning)
+            throw new Error("Missing intermediate turn to " + side);
         }
         return samples;
       });

@@ -11,6 +11,12 @@ const assets: Record<Page, string[]> = {
 const art = (name: string) =>
   new URL("/art/" + name + ".webp", document.baseURI).href;
 function candidateAssets(page: Page) {
+  if (page === "projects")
+    return [
+      "deck/RewindRumble",
+      "deck/RewindRumble-distant",
+      "deck/RewindRumble-zones",
+    ].map(art);
   const names =
     page === "home"
       ? [
@@ -89,7 +95,11 @@ export function routeIntent(page: Page) {
     candidate = candidateAssets(page);
     prune();
     candidate.forEach(
-      (url, index) => void decodeAsset(url, index < 2 ? "high" : "low"),
+      (url, index) =>
+        void decodeAsset(
+          url,
+          page === "projects" || index < 2 ? "high" : "low",
+        ),
     );
     if (page === "projects" || page === "contact") {
       const heading = page === "projects" ? "Rewind Rumble" : "Say hello";

@@ -2,9 +2,9 @@
 
 ## Register the project
 
-Add the project to [the deck data](../src/content.ts). Keep the three featured products first, followed by GIOS and AOS. Use a stable ID for the illustration. [Deck](../src/scenes/Deck.tsx) derives the serial from the position in the full deck before hiding distant cards. Product badges show DH-001 through DH-003. Course badges show CS 6200 or CS 6210.
+Add the project to [the deck data](../src/content.ts). Keep the three featured products first, followed by GIOS and AOS. Use a stable ID for the illustration. Give every card a unique three-digit `slotNo` in deck order, from 001 to 010. Set its `rank`, two `rankColors` and RGB `foil` tint. The rank is decorative. Keep `effectCopy` to four short lines drawn from the spec.
 
-Keep `stack` for the technology or course. Give the wave strip exactly two short, uppercase labels that describe a behavior or a measured result. For example, the Rewind Rumble entry in `projects` includes these fields.
+Keep `stack` for the technology or course. Give the graph-paper effect box exactly two short, uppercase labels that describe a behavior or a measured result. For example, the Rewind Rumble entry in `projects` includes these fields.
 
 ```ts
 tags: ["RUST PHYSICS", "LOCAL WI-FI"] as const,
@@ -16,21 +16,23 @@ capture: {
 
 Keep the product destination in `page` and the GitHub repository in `repo`. Add a `walkthrough` when the demo requires an invitation. Link each regression to its public issue or PR in `spec.proof`.
 
-Use a short `name` for the deck and `fullTitle` for the dialog. The front and back share a `pitch`. Add a `hook` that gives readers a reason to open the sheet. Keep the sheet under 150 words across `spec.problem`, `decision`, `checked` and `tradeoff`. Scope measurements to the cases tested.
+Use a short `name` for the deck and `fullTitle` for the dialog. The front and back share a `pitch`. Add a `hook` that gives readers a reason to open the sheet. Keep the sheet under 150 words across `spec.overview`, `approach`, `verified` and `tradeoffs`. Scope measurements to the cases tested.
 
 For a deck-only addition, append to `projectDeck` and leave the featured list alone. Course cards link only to the public course overview. Spread `gios` or `aos` to include the course number, group and private evidence note. Keep coursework free of captures, source code, assignment solutions and private links.
 
-## Draw the front
+## Prepare the Greed Island front
 
-1. Add an illustration in [cardScenes.tsx](../src/scenes/cardScenes.tsx) and register it in `illustrations` under the project ID. Draw in the 445 × 492 window. Keep important shapes away from the rounded corners and the wave at the bottom. Use conceptual diagrams for coursework.
-2. Add the ID to `designs` in [CardFront.tsx](../src/scenes/CardFront.tsx). Select the finish and set one font size per `artLines` row. Write one or two complete lines in the deck data. Keep the solid ivory lettering and dark outline clear of the mark and badge at natural glyph widths.
-3. Reuse the 529 × 816 acrylic lip, seeded prism pattern, orbit and wave strip. Leave space below the lower title row for its shadow and the orbit. Keep the serial and both tags readable on the smallest card. Use [deck.css](../src/scenes/deck.css) for pointer reflections and reduced motion.
+Supply three aligned, metadata-free WebPs per card in `public/art/deck/`. Keep the original illustration in `<id>.webp`. Paint out the entire foreground subject in `<id>-distant.webp`, including any scenery it obscures. Put a whole-subject matte in the red channel of `<id>-zones.webp` and use blue for enamel highlights. Inspect hair, shoulders and props against the distant layer at both tilt extremes. The two planes translate rigidly. The mask only blends them.
 
-When product fronts change, render the SVGs with their fonts loaded and regenerate the Home and catalog plates in `public/art/` as metadata-free 529 × 816 lossless WebPs with transparent corners. The Projects fronts use native SVG at every pixel density.
+[The frame](../src/scenes/greedFrame.ts) leaves a 524 by 556 window at (38, 120) on a 600 by 925 plate. Set `winCenterY` to the normalized vertical center of the crop. Match the slot, title, rank, description, tags and DH stamp in [CardFront](../src/scenes/CardFront.tsx).
+
+[Deck3dStage](../src/scenes/Deck3dStage.tsx) renders one stack per collection. The meshes share world-space tilt so the ornate backs stay parallel to the stack after a flip. WebGPU retries once after device loss, then uses WebGL2. HTML supplies both faces during loading, when neither renderer works and under reduced motion.
+
+For Home and the catalog, load the fonts in Chromium and composite the frame over the same centered crop at 93% of the source width. Clip the foil rim to rounded corners on a transparent 529 by 816 canvas. Save each product as `public/art/<id>.webp` with Sharp's `.webp({ lossless: true, effort: 6 })`. Check for VP8L, transparent corners, an opaque center and no metadata.
 
 ## Fit the reverse
 
-Both sides use the same `CardFrame` from [CardFront.tsx](../src/scenes/CardFront.tsx). Pass the same project ID to both sides so the acrylic lip, glass bevel, cracked-diamond foil and glints match. Keep `.card-back` transparent. Position the HTML `.card-face` inside the recessed edge at (42, 53) through (487, 747) in the 529 × 816 frame. Leave the flip button clear of the title and keep every action at least 44 × 44 CSS pixels.
+Keep `.card-back` transparent. Clear the fallback background on `.card-face` only when the stack is ready. Put the readable copy and actions on the smoked-glass `.card-print` panel. Keep the flip button clear of the title and every action at least 44 × 44 CSS pixels.
 
 ## Prepare an optional product capture
 
@@ -59,4 +61,4 @@ await sharp(source)
 
 Extend [deck](../src/test/deck.test.tsx), [scene](../src/test/scenes.test.tsx) and [motion](../tests/motion.test.mjs) coverage for the new serial, tags, links, capture and wraparound. Run `npm run verify` followed by `npm run test:motion` on the latest build. Follow the [Projects recipe](../.agents/skills/verify-dh-2001/features/projects.md).
 
-Inspect Daylight and Night at 390 × 844, 1440 × 900 and 2858 × 1800. Check transparent corners over `#151634`, title clearance, complete reverse text, decoded images and 44 px actions. Flip a side card, swipe, use Enter and Escape, and page repeatedly without moving the pointer. Check reduced motion and confirm the Home fan and catalog images still load.
+Inspect Daylight and Night at 390 × 844, 1440 × 900 and 2858 × 1800. Check transparent corners over `#151634`, title clearance, complete reverse text, decoded images and 44 px actions. Hold to inspect, drag to orbit, tap to exit, swipe, use Enter and Escape, and page repeatedly without moving the pointer. Check reduced motion and confirm the Home fan and catalog images still load.

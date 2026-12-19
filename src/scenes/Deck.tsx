@@ -1,4 +1,11 @@
-import { useEffect, useLayoutEffect, useState, useRef } from "react";
+import {
+  Suspense,
+  lazy,
+  useEffect,
+  useLayoutEffect,
+  useState,
+  useRef,
+} from "react";
 import {
   ArrowsClockwise,
   ArrowUpRight,
@@ -10,10 +17,13 @@ import { projectDeck, github } from "../content";
 import { JellyButton } from "../system/ui";
 import { useSound } from "../system/sound";
 import { DeskTitle } from "./Desk";
-import { CardFrame, CardFront, cardStock } from "./CardFront";
+import { CardBackFrame, CardFront } from "./CardFront";
 import { SpecSheet } from "./SpecSheet";
+import type { Selection } from "./deck3dEngine";
+import { useFidelityTier } from "./useFidelityTier";
 import "./deck.css";
 
+const Deck3dStage = lazy(() => import("./Deck3dStage"));
 const independentCards = projectDeck.filter((card) => card.kind === "product");
 const courseworkCards = projectDeck.filter(
   (card) => card.kind === "coursework",
@@ -29,26 +39,100 @@ const captureSizes = {
   UnderWraps: { width: 780, height: 616 },
 };
 
+function useTilt(enabled: boolean) {
+  const deck = useRef<HTMLDivElement>(null);
+  const tilt = useRef({ x: 0, y: 0, vx: 0, vy: 0 });
+  useEffect(() => {
+    const el = deck.current!;
+    if (!enabled) return;
+    const state = tilt.current;
+    let x = 0,
+      y = 0,
+      frame = 0,
+      last = 0;
+    function step(now: number) {
+      const dt = Math.min((now - last) / 1000, 1 / 30);
+      last = now;
+      const damping = Math.exp(-18 * dt);
+      state.vx = (state.vx + (x - state.x) * 340 * dt) * damping;
+      state.vy = (state.vy + (y - state.y) * 340 * dt) * damping;
+      state.x += state.vx * dt;
+      state.y += state.vy * dt;
+      const settled =
+        Math.hypot(x - state.x, y - state.y, state.vx, state.vy) < 0.002;
+      if (settled) Object.assign(state, { x, y, vx: 0, vy: 0 });
+      el.style.setProperty("--tilt-x", -state.y * 7 + "deg");
+      el.style.setProperty("--tilt-y", state.x * 9 + "deg");
+      el.style.setProperty("--beam-x", 50 + state.x * 45 + "%");
+      el.style.setProperty("--beam-y", 50 + state.y * 45 + "%");
+      frame = settled ? 0 : requestAnimationFrame(step);
+    }
+    function aim(event?: PointerEvent) {
+      if (event?.type === "pointermove") {
+        const box = el
+          .querySelector('[data-offset="0"]')!
+          .getBoundingClientRect();
+        x = Math.max(
+          -1,
+          Math.min(1, (2 * (event.clientX - box.left)) / box.width - 1),
+        );
+        y = Math.max(
+          -1,
+          Math.min(1, (2 * (event.clientY - box.top)) / box.height - 1),
+        );
+      } else x = y = 0;
+      if (!frame) {
+        last = performance.now();
+        frame = requestAnimationFrame(step);
+      }
+    }
+    const events = [
+      "pointermove",
+      "pointerleave",
+      "pointercancel",
+      "pointerup",
+    ] as const;
+    for (const name of events) el.addEventListener(name, aim);
+    return () => {
+      for (const name of events) el.removeEventListener(name, aim);
+      cancelAnimationFrame(frame);
+      Object.assign(state, { x: 0, y: 0, vx: 0, vy: 0 });
+      for (const name of ["--tilt-x", "--tilt-y", "--beam-x", "--beam-y"])
+        el.style.removeProperty(name);
+    };
+  }, [enabled]);
+  return deck;
+}
+
 export function Deck() {
   // Shrinking a scrolled desk would clamp scrollY and jump the footer mid-transition.
   // Choose the framing once so flipping or paging never changes the scroll range.
   const [compact] = useState(() => window.scrollY === 0);
-  const [inspecting, setInspecting] = useState(false);
+  const [sheet, setSheet] = useState(false);
   function openSheet() {
-    setInspecting(true);
+    setSheet(true);
     play(640);
   }
   const [collection, setCollection] = useState(0);
   const { cards } = collections[collection];
-  const [{ selected, flipped }, setCard] = useState({
+  const [selection, setSelection] = useState<Selection>({
+    inspecting: false,
     selected: 0,
     flipped: false,
   });
+  const { selected, flipped, inspecting } = selection;
+  function setCard(card: Omit<Selection, "inspecting">) {
+    setSelection({ ...card, inspecting: false });
+  }
   const activeButton = useRef<HTMLButtonElement>(null);
   const focusCard = useRef(false);
   const { play } = useSound();
   const touch = useRef<number | null>(null);
   const project = cards[selected];
+  const { reducedMotion, shaderDpr, pageHidden } = useFidelityTier();
+  const [ready, setReady] = useState(false);
+  const animate = ready && !reducedMotion;
+  const deck = useTilt(!reducedMotion && !sheet && !pageHidden && !ready);
   const label =
     project.kind === "coursework"
       ? `${project.course} · ${project.courseGroup}`
@@ -83,6 +167,7 @@ export function Deck() {
   }
   function switchCollection(next: number) {
     if (next === collection) return;
+    setReady(false);
     setCollection(next);
     setCard({ selected: 0, flipped: false });
     prepare(false);
@@ -90,9 +175,14 @@ export function Deck() {
     touch.current = null;
   }
   useLayoutEffect(() => {
-    if (focusCard.current) activeButton.current?.focus({ preventScroll: true });
+    if (inspecting && animate) {
+      deck.current
+        ?.querySelector<HTMLButtonElement>(".inspect-key")
+        ?.focus({ preventScroll: true });
+    } else if (focusCard.current)
+      activeButton.current?.focus({ preventScroll: true });
     focusCard.current = false;
-  }, [selected, flipped]);
+  }, [selected, flipped, inspecting, animate, deck]);
   function move(delta: number, fromDeck = false) {
     leaveCard();
     focusCard.current = fromDeck;
@@ -100,13 +190,13 @@ export function Deck() {
       selected: (selected + delta + cards.length) % cards.length,
       flipped: false,
     });
-    play(delta > 0 ? 720 : 480);
+    if (!animate) play(delta > 0 ? 720 : 480);
   }
   function flip(index = selected) {
     leaveCard();
     focusCard.current = true;
     setCard({ selected: index, flipped: index !== selected || !flipped });
-    play(850);
+    if (!animate) play(850);
   }
   return (
     <>
@@ -115,6 +205,19 @@ export function Deck() {
         data-compact={compact}
         aria-label="Project cards"
         onKeyDown={(e) => {
+          if (animate && inspecting && e.key === "Tab")
+            setSelection({ ...selection, inspecting: false });
+          if (
+            animate &&
+            !e.repeat &&
+            !e.ctrlKey &&
+            !e.metaKey &&
+            !e.altKey &&
+            (e.key.toLowerCase() === "i" || (e.key === "Escape" && inspecting))
+          ) {
+            setSelection({ ...selection, inspecting: !inspecting });
+            return;
+          }
           if (e.key === "Escape" && flipped) flip();
           if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
             e.preventDefault();
@@ -214,7 +317,9 @@ export function Deck() {
         </div>
         <div
           className="deck"
-          onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
+          onTouchStart={(e) =>
+            (touch.current = animate ? null : e.touches[0].clientX)
+          }
           onTouchEnd={(e) => {
             if (touch.current === null) return;
             const dx = e.changedTouches[0].clientX - touch.current;
@@ -222,17 +327,40 @@ export function Deck() {
             touch.current = null;
           }}
           onTouchCancel={() => (touch.current = null)}
-          onPointerMove={(e) => {
-            if (e.pointerType === "touch") return;
-            const deck = e.currentTarget;
-            const bounds = deck.getBoundingClientRect();
-            const x = (e.clientX - bounds.left) / bounds.width;
-            const y = (e.clientY - bounds.top) / bounds.height;
-            deck.style.setProperty("--beam", (1 - x) * 100 + "%");
-            deck.style.setProperty("--tilt", (0.5 - y) * 9 + "deg");
-          }}
+          ref={deck}
+          data-gpu={reducedMotion ? "reduced" : animate ? "ready" : "fallback"}
+          data-inspecting={animate && inspecting}
         >
-          {cardStock}
+          {!reducedMotion && (
+            <Suspense fallback={null}>
+              <Deck3dStage
+                cards={cards}
+                selection={selection}
+                dpr={shaderDpr}
+                onReady={setReady}
+                onChange={(next) => {
+                  if (next.selected !== selected) {
+                    prepare(false);
+                    focusCard.current = true;
+                  }
+                  setSelection(next);
+                }}
+              />
+            </Suspense>
+          )}
+          {animate && (
+            <button
+              className="inspect-key"
+              aria-label="Inspect card"
+              aria-keyshortcuts="I"
+              aria-pressed={inspecting}
+              onClick={() =>
+                setSelection({ ...selection, inspecting: !inspecting })
+              }
+            >
+              {inspecting ? "Done" : "Inspect"}
+            </button>
+          )}
           {cards.map((card, i) => {
             const slot = (i - selected + cards.length) % cards.length;
             const offset = slot > cards.length / 2 ? slot - cards.length : slot;
@@ -240,24 +368,7 @@ export function Deck() {
             const visible = Math.abs(offset) <= 2;
             const renderBack =
               back || (offset === 0 && prepared) || i === outgoing;
-            const serial = "DH-" + String(i + 1).padStart(3, "0");
             const course = card.kind === "coursework";
-
-            const heading = renderBack && (
-              <>
-                <span className="serial">
-                  {course ? (
-                    "OMSCS · " + card.course
-                  ) : (
-                    <>
-                      {serial}
-                      <span>✦ PROJECT</span>
-                    </>
-                  )}
-                </span>
-                <span className="card-title">{card.name}</span>
-              </>
-            );
             return (
               <div
                 key={card.id}
@@ -276,15 +387,15 @@ export function Deck() {
                     className="card-front"
                     ref={offset === 0 && !back ? activeButton : null}
                     aria-label={card.name}
-                    aria-description={card.tags.join(" · ")}
+                    aria-description={`No. ${card.slotNo}. Rank ${card.rank}. ${card.effectCopy} ${card.tags.join(" · ")}`}
                     aria-pressed={offset === 0}
                     tabIndex={offset === 0 ? 0 : -1}
-                    aria-hidden={back}
-                    inert={back}
+                    aria-hidden={back || (animate && offset !== 0)}
+                    inert={back || (animate && offset !== 0)}
                     {...(offset === 0 && flipIntent)}
                     onClick={() => flip(i)}
                   >
-                    {visible && <CardFront card={card} serial={serial} />}
+                    {visible && <CardFront card={card} />}
                   </button>
                   <section
                     className="card-back"
@@ -294,17 +405,23 @@ export function Deck() {
                   >
                     {renderBack && (
                       <>
-                        <CardFrame id={card.id} />
+                        <CardBackFrame />
                         <div className="card-face">
-                          {heading}
-                          <button
-                            className="flip-back"
-                            ref={back ? activeButton : null}
-                            aria-label="Flip back"
-                            onClick={() => flip()}
-                          >
-                            <ArrowsClockwise weight="bold" />
-                          </button>
+                          <div className="card-head">
+                            <span className="serial">
+                              NO. {card.slotNo} ·{" "}
+                              {course ? card.course : "SPECIFIED SLOT"}
+                            </span>
+                            <button
+                              className="flip-back"
+                              ref={back ? activeButton : null}
+                              aria-label="Flip back"
+                              onClick={() => flip()}
+                            >
+                              <ArrowsClockwise weight="bold" />
+                            </button>
+                          </div>
+                          <span className="card-title">{card.name}</span>
                           <div className="card-print">
                             {"capture" in card && (
                               <img
@@ -350,9 +467,7 @@ export function Deck() {
           })}
         </div>
       </section>
-      {inspecting && (
-        <SpecSheet project={project} close={() => setInspecting(false)} />
-      )}
+      {sheet && <SpecSheet project={project} close={() => setSheet(false)} />}
     </>
   );
 }

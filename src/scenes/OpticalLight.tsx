@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Lighting, DeskSettings } from "./Lighting";
 import { useFidelityTier } from "./useFidelityTier";
+import { afterFirstPaint } from "./sceneAssets";
 import "./optical-light.css";
 
 type Props = Pick<DeskSettings, "sky" | "season"> & {
@@ -145,7 +146,10 @@ const seasonalTint = {
   Winter: [-0.032, 0.027, 0.074],
 };
 
-function createRenderer(canvas: HTMLCanvasElement) {
+function initializeRenderer(
+  canvas: HTMLCanvasElement,
+  ready: (renderer: ReturnType<typeof createRenderer>) => void,
+) {
   const gl = canvas.getContext("webgl2", {
     alpha: false,
     antialias: false,
@@ -153,9 +157,13 @@ function createRenderer(canvas: HTMLCanvasElement) {
     powerPreference: "low-power",
   });
   if (!gl) return;
+  const parallel = gl.getExtension("KHR_parallel_shader_compile");
   const program = gl.createProgram();
   const texture = gl.createTexture();
+  let frame: number | undefined;
   const dispose = () => {
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    if (gl.isContextLost()) return;
     gl.deleteTexture(texture);
     gl.deleteProgram(program);
     gl.getExtension("WEBGL_lose_context")?.loseContext();
@@ -179,10 +187,32 @@ function createRenderer(canvas: HTMLCanvasElement) {
     gl.deleteShader(shader);
   }
   gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    dispose();
-    return;
-  }
+  const finish = () => {
+    if (gl.isContextLost()) return;
+    if (
+      parallel &&
+      !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)
+    ) {
+      frame = requestAnimationFrame(finish);
+      return;
+    }
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      dispose();
+      return;
+    }
+    ready(createRenderer(canvas, gl, program, texture));
+  };
+  if (parallel) frame = requestAnimationFrame(finish);
+  else finish();
+  return dispose;
+}
+
+function createRenderer(
+  canvas: HTMLCanvasElement,
+  gl: WebGL2RenderingContext,
+  program: WebGLProgram,
+  texture: WebGLTexture,
+) {
   gl.useProgram(program);
   gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.texParameteri(
@@ -198,7 +228,6 @@ function createRenderer(canvas: HTMLCanvasElement) {
   let plate: string | undefined;
   return {
     canvas,
-    dispose,
     configure({ light, sky, season, wind }: Props) {
       gl.uniform1i(uniform("night"), Number(light === "night"));
       gl.uniform1i(uniform("rain"), Number(sky === "rain"));
@@ -250,6 +279,19 @@ function createRenderer(canvas: HTMLCanvasElement) {
   };
 }
 
+function sizeCanvas(canvas: HTMLCanvasElement, dpr: number) {
+  const w = canvas.clientWidth,
+    h = canvas.clientHeight;
+  if (!w || !h || document.hidden) return "hidden";
+  const scale = Math.min(dpr, Math.sqrt(2_073_600 / (w * h)));
+  const width = Math.floor(w * scale),
+    height = Math.floor(h * scale);
+  if (canvas.width === width && canvas.height === height) return "unchanged";
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  return "resized";
+}
+
 export function OpticalLight({ light, sky, wind, season }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const throttled = useRef(false);
@@ -259,32 +301,36 @@ export function OpticalLight({ light, sky, wind, season }: Props) {
 
   // Keep the context across weather, visibility and motion changes. A fresh
   // canvas on mount also isolates Strict Mode's setup/cleanup replay.
-  useLayoutEffect(() => {
+  useEffect(() => {
     const canvas = document.createElement("canvas");
     canvas.setAttribute("aria-hidden", "true");
-    let renderer: ReturnType<typeof createRenderer>;
+    let dispose: (() => void) | undefined;
     const initialize = () => {
-      renderer = window.WebGL2RenderingContext
-        ? createRenderer(canvas)
-        : undefined;
-      setGpu(renderer);
+      if (window.WebGL2RenderingContext)
+        dispose = initializeRenderer(canvas, setGpu);
     };
     const lost = (event: Event) => {
       event.preventDefault();
       delete canvas.dataset.ready;
       // Loss invalidates every GL object, including the cached plate upload.
-      renderer = undefined;
+      dispose?.();
+      dispose = undefined;
       setGpu(undefined);
     };
     canvas.addEventListener("webglcontextlost", lost);
     canvas.addEventListener("webglcontextrestored", initialize);
     host.current!.append(canvas);
-    initialize();
+    const cancel = afterFirstPaint(() => {
+      canvas.dataset.painted = "true";
+      sizeCanvas(canvas, shaderDpr);
+      initialize();
+    });
     return () => {
+      cancel();
       canvas.removeEventListener("webglcontextlost", lost);
       canvas.removeEventListener("webglcontextrestored", initialize);
       canvas.remove();
-      renderer?.dispose();
+      dispose?.();
     };
   }, []);
 
@@ -300,21 +346,11 @@ export function OpticalLight({ light, sky, wind, season }: Props) {
       gpu.paint(enableAmbientShaders ? now / 1000 : 0);
     };
     const resize = (force = false, now = performance.now()) => {
-      const w = canvas.clientWidth,
-        h = canvas.clientHeight;
-      if (!w || !h || document.hidden) return;
-      const scale = Math.min(
-        shaderDpr,
-        throttled.current ? 1 : Infinity,
-        Math.sqrt(2_073_600 / (w * h)),
+      const size = sizeCanvas(
+        canvas,
+        throttled.current ? Math.min(shaderDpr, 1) : shaderDpr,
       );
-      const width = Math.floor(w * scale),
-        height = Math.floor(h * scale);
-      if (canvas.width !== width || canvas.height !== height) {
-        canvas.width = width;
-        canvas.height = height;
-      } else if (!force) return;
-      paint(now);
+      if (size === "resized" || (force && size === "unchanged")) paint(now);
     };
     const animate = (now: number) => {
       if (document.hidden) return;

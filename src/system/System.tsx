@@ -1,3 +1,6 @@
+import "@fontsource/press-start-2p/latin-400.css";
+import "@fontsource/racing-sans-one/latin-400.css";
+import "@fontsource/kalam/latin-400.css";
 import { useEffect, useState, type ReactNode } from "react";
 import { ArrowUpRight, ArrowUp, ArrowClockwise } from "@phosphor-icons/react";
 import { cats, projects } from "../content";

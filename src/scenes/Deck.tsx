@@ -1,5 +1,6 @@
 import {
   Suspense,
+  type MouseEvent,
   lazy,
   useEffect,
   useLayoutEffect,
@@ -13,14 +14,17 @@ import {
   CaretRight,
   ClipboardText,
 } from "@phosphor-icons/react";
-import { projectDeck, github } from "../content";
+import { projectDeck, github, type ProjectCard } from "../content";
 import { JellyButton } from "../system/ui";
 import { useSound } from "../system/sound";
 import { DeskTitle } from "./Desk";
 import { CardBackFrame, CardFront } from "./CardFront";
-import { SpecSheet } from "./SpecSheet";
+import { SpecSheet } from "./routeModules";
 import type { Selection } from "./deck3dEngine";
 import { useFidelityTier } from "./useFidelityTier";
+import { afterFirstPaint } from "./sceneAssets";
+// Also styles the always-visible paging button.
+import "./spec-sheet.css";
 import "./deck.css";
 
 const Deck3dStage = lazy(() => import("./Deck3dStage"));
@@ -108,9 +112,12 @@ export function Deck() {
   // Shrinking a scrolled desk would clamp scrollY and jump the footer mid-transition.
   // Choose the framing once so flipping or paging never changes the scroll range.
   const [compact] = useState(() => window.scrollY === 0);
-  const [sheet, setSheet] = useState(false);
-  function openSheet() {
-    setSheet(true);
+  const [sheet, setSheet] = useState<ProjectCard | null>(null);
+  const sheetTrigger = useRef<HTMLButtonElement>(null);
+  const pagingTrigger = useRef<HTMLButtonElement>(null);
+  function openSheet(event: MouseEvent<HTMLButtonElement>) {
+    sheetTrigger.current = event.currentTarget;
+    SpecSheet.open(() => setSheet(project));
     play(640);
   }
   const [collection, setCollection] = useState(0);
@@ -130,6 +137,8 @@ export function Deck() {
   const touch = useRef<number | null>(null);
   const project = cards[selected];
   const { reducedMotion, shaderDpr, pageHidden } = useFidelityTier();
+  const [painted, setPainted] = useState(false);
+  useEffect(() => afterFirstPaint(() => setPainted(true)), []);
   const [ready, setReady] = useState(false);
   const animate = ready && !reducedMotion;
   const deck = useTilt(!reducedMotion && !sheet && !pageHidden && !ready);
@@ -183,6 +192,17 @@ export function Deck() {
       activeButton.current?.focus({ preventScroll: true });
     focusCard.current = false;
   }, [selected, flipped, inspecting, animate, deck]);
+  useLayoutEffect(() => {
+    if (!sheet) return;
+    // WindowPanel records the focused element in its mount effect. The card
+    // back may have disappeared while the sheet was downloading.
+    const button = sheetTrigger.current;
+    const target =
+      button?.isConnected && !button.closest("[inert], [hidden]")
+        ? button
+        : pagingTrigger.current;
+    target?.focus({ preventScroll: true });
+  }, [sheet]);
   function move(delta: number, fromDeck = false) {
     leaveCard();
     focusCard.current = fromDeck;
@@ -307,6 +327,7 @@ export function Deck() {
               <CaretRight weight="fill" />
             </button>
             <button
+              ref={pagingTrigger}
               className="spec-key"
               aria-haspopup="dialog"
               onClick={openSheet}
@@ -328,10 +349,11 @@ export function Deck() {
           }}
           onTouchCancel={() => (touch.current = null)}
           ref={deck}
+          data-painted={painted || flipped || prepared || reducedMotion}
           data-gpu={reducedMotion ? "reduced" : animate ? "ready" : "fallback"}
           data-inspecting={animate && inspecting}
         >
-          {!reducedMotion && (
+          {painted && !reducedMotion && (
             <Suspense fallback={null}>
               <Deck3dStage
                 cards={cards}
@@ -395,7 +417,9 @@ export function Deck() {
                     {...(offset === 0 && flipIntent)}
                     onClick={() => flip(i)}
                   >
-                    {visible && <CardFront card={card} />}
+                    {visible && (
+                      <CardFront card={card} priority={offset === 0} />
+                    )}
                   </button>
                   <section
                     className="card-back"
@@ -467,7 +491,7 @@ export function Deck() {
           })}
         </div>
       </section>
-      {sheet && <SpecSheet project={project} close={() => setSheet(false)} />}
+      {sheet && <SpecSheet project={sheet} close={() => setSheet(null)} />}
     </>
   );
 }

@@ -3,11 +3,13 @@ import { execFileSync } from "node:child_process";
 import type { OutputChunk } from "rollup";
 import { afterEach, expect, it, vi } from "vitest";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
   within,
+  waitFor,
 } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { App } from "../App";
@@ -59,6 +61,28 @@ it("promotes the same absolute request and releases a failed decode for retry", 
     ["/art/slider.webp", "high"],
     ["/art/keyboard.webp", "high"],
   ]);
+});
+
+it("leaves responsive Home images to the browser", () => {
+  const started = trackImages();
+  promoteRoute("home", false);
+  expect(started).toEqual([["/art/satin.webp", "high"]]);
+});
+
+it("waits for load and 2500 quiet milliseconds before requesting idle time", () => {
+  vi.useFakeTimers();
+  vi.spyOn(document, "readyState", "get").mockReturnValue("interactive");
+  const idle = vi.fn(() => 7);
+  vi.stubGlobal("requestIdleCallback", idle);
+  vi.stubGlobal("cancelIdleCallback", vi.fn());
+  scheduleIdle("home");
+  vi.advanceTimersByTime(3000);
+  expect(idle).not.toHaveBeenCalled();
+  window.dispatchEvent(new Event("load"));
+  vi.advanceTimersByTime(2499);
+  expect(idle).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1);
+  expect(idle).toHaveBeenCalledOnce();
 });
 
 it("warms one idle plate at a time and ignores completion after another intent", async () => {
@@ -150,14 +174,28 @@ it.each([
     for (const direction of ["Next", "Previous"]) {
       const step = screen.getByRole("button", { name: direction + " project" });
       for (let i = 0; i < count; i++) {
-        const fronts = container.querySelectorAll(".card-front > img.card-plate");
+        const fronts = container.querySelectorAll(
+          ".card-front > img.card-plate",
+        );
         expect(fronts).toHaveLength(visible);
         expect(container.querySelectorAll(".tagline span")).toHaveLength(10);
         expect(container.querySelectorAll(".front-hook span")).toHaveLength(10);
         for (const front of fronts) {
+          const active = front.closest('[data-offset="0"]');
+          expect(front).toHaveAttribute(
+            "fetchpriority",
+            active ? "high" : "low",
+          );
+          expect(front).toHaveAttribute("decoding", active ? "sync" : "async");
           expect(front.closest("[hidden]")).toBeNull();
-          const id = front.closest(".trading-card")?.getAttribute("data-project");
+          const id = front
+            .closest(".trading-card")
+            ?.getAttribute("data-project");
           expect(front).toHaveAttribute("src", "/art/deck/" + id + ".webp");
+          expect(front).toHaveAttribute(
+            "srcset",
+            `/art/deck/${id}-360.webp 360w, /art/deck/${id}.webp 600w`,
+          );
           expect(front.parentElement?.querySelector(".card-rim")).toBeTruthy();
         }
         seen.add(
@@ -172,7 +210,7 @@ it.each([
   },
 );
 
-it("mounts only the flipped capture immediately and restores spec sheet focus", () => {
+it("mounts only the flipped capture immediately and restores spec sheet focus", async () => {
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
   };
@@ -195,7 +233,7 @@ it("mounts only the flipped capture immediately and restores spec sheet focus", 
   const trigger = back.getByRole("button", { name: "Hardware Spec Sheet" });
   trigger.focus();
   fireEvent.click(trigger);
-  expect(screen.getByRole("dialog")).toBeVisible();
+  expect(await screen.findByRole("dialog")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
   expect(trigger).toHaveFocus();
 });
@@ -231,6 +269,12 @@ it("loads the catalog only on #system and focuses its heading once resolved", as
     for (const hash of ["desktop", "resume", "contact", "home"]) {
       history.replaceState(null, "", "/#" + hash);
       fireEvent(window, new HashChangeEvent("hashchange"));
+      await waitFor(() =>
+        expect(document.querySelector(".scene-stage")).toHaveAttribute(
+          "data-focus",
+          hash === "desktop" ? "about" : hash,
+        ),
+      );
       expect(document.querySelector(".scene-stage")).toBe(stage);
       expect(document.querySelector("main h1")).toHaveFocus();
     }
@@ -243,6 +287,41 @@ it("loads the catalog only on #system and focuses its heading once resolved", as
     expect(loaded).toHaveBeenCalledTimes(1);
   } finally {
     vi.doUnmock("../system/System");
+  }
+});
+
+it("discards a superseded transition before it can mount another route", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("no-preference"),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  const snapshots: Array<() => void> = [];
+  const transition = vi.fn((update: () => void) => {
+    snapshots.push(update);
+    return { ready: Promise.resolve() };
+  });
+  Object.defineProperty(document, "startViewTransition", {
+    configurable: true,
+    value: transition,
+  });
+  try {
+    render(<App />);
+    for (const hash of ["projects", "contact"]) {
+      history.replaceState(null, "", "/#" + hash);
+      await act(async () => {
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+      });
+    }
+    expect(snapshots).toHaveLength(2);
+    act(snapshots[0]);
+    expect(document.querySelector("main")).toHaveClass("home");
+    act(snapshots[1]);
+    expect(document.querySelector("main")).toHaveClass("contact");
+    expect(document.querySelector("main h1")).toHaveFocus();
+  } finally {
+    Reflect.deleteProperty(document, "startViewTransition");
   }
 });
 
@@ -274,6 +353,30 @@ it("builds System and DeskSample together outside the public entry", () => {
     catalog?.moduleIds.some((id) => id.endsWith("/scenes/DeskSample.tsx")),
   ).toBe(true);
   const entry = chunks.find((chunk) => chunk.isEntry)!;
+  const initial = new Set<string>();
+  function visit(chunk: OutputChunk) {
+    if (initial.has(chunk.fileName)) return;
+    initial.add(chunk.fileName);
+    for (const name of chunk.imports)
+      visit(chunks.find((item) => item.fileName === name)!);
+  }
+  visit(entry);
+  for (const scene of [
+    "Pocket",
+    "Deck",
+    "Profile",
+    "Contact",
+    "Harbor",
+    "CatPcb",
+    "SpecSheet",
+    "System",
+  ]) {
+    const chunk = chunks.find((c) =>
+      c.moduleIds.some((id) => id.endsWith(`/${scene}.tsx`)),
+    );
+    expect(chunk?.isDynamicEntry, scene).toBe(true);
+    expect(initial.has(chunk!.fileName)).toBe(false);
+  }
   expect(entry.imports).not.toContain(catalog!.fileName);
   expect(entry.dynamicImports).toContain(catalog!.fileName);
 }, 60000);

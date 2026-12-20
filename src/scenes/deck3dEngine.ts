@@ -795,19 +795,22 @@ export async function createStack(
   try {
     await document.fonts.ready;
     signal.throwIfAborted();
-    const layers = await Promise.all(
-      cards.map(async (card) => {
-        const url = "/art/deck/" + card.id;
-        const [art, distant, zones, frame, back] = await Promise.all([
-          track(loadBitmap(url + ".webp", signal)),
-          track(loadBitmap(url + "-distant.webp", signal)),
-          track(loadBitmap(url + "-zones.webp", signal)),
-          track(createGreedFrontBitmap(card)),
-          track(createGreedBackBitmap(card)),
-        ]);
-        return { art, distant, zones, frame, back };
-      }),
-    );
+    const layers: Layers[] = [];
+    for (const card of cards) {
+      if (layers.length) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        signal.throwIfAborted();
+      }
+      const url = "/art/deck/" + card.id;
+      const [art, distant, zones, frame, back] = await Promise.all([
+        track(loadBitmap(url + ".webp", signal)),
+        track(loadBitmap(url + "-distant.webp", signal)),
+        track(loadBitmap(url + "-zones.webp", signal)),
+        track(createGreedFrontBitmap(card)),
+        track(createGreedBackBitmap(card)),
+      ]);
+      layers.push({ art, distant, zones, frame, back });
+    }
     signal.throwIfAborted();
     backend = device
       ? await webGpu(canvas, device, layers)

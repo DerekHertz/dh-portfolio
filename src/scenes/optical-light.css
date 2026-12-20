@@ -65,3 +65,21 @@
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 794 848' fill='none' stroke-linecap='round'%3E%3Cpath d='M31 506C24 391 68 309 87 258C103 215 50 -118 264 86' stroke='%2358afff' stroke-width='16'/%3E%3Cpath d='M42 473Q52 372 92 281M104 219C94 65 123 14 187 54' stroke='%23d3f4ff' stroke-width='6'/%3E%3Cpath d='M542 75Q739 -88 705 237C703 263 776 342 769 516M766 467C769 735 492 913 216 776' stroke='%23ff9867' stroke-width='13'/%3E%3Cpath d='M755 495C748 668 594 808 437 807' stroke='%23fff9dd' stroke-width='5'/%3E%3C/svg%3E")
     center / contain no-repeat;
 }
+
+/* The cutouts can paint before their blurred shadows and reflections. */
+.home:has(.optical-light canvas:not([data-painted]))
+  :is(
+    .collection > *,
+    .device > img,
+    .charm,
+    .desk-notes,
+    .signature img,
+    .project-fan
+  ) {
+  filter: none;
+}
+.home:has(.optical-light canvas:not([data-painted]))
+  .collection
+  :is(.device, .cat-pcb, .desk-camera, .desk-disk)::before {
+  content: none;
+}

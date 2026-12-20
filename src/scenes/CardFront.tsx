@@ -7,20 +7,25 @@ export function CardBackFrame() {
 
 export const CardFront = memo(function CardFront({
   card,
+  priority,
 }: {
   card: ProjectCard;
+  priority: boolean;
 }) {
   return (
     <>
       <img
         className="card-plate"
         src={`/art/deck/${card.id}.webp`}
+        srcSet={`/art/deck/${card.id}-360.webp 360w, /art/deck/${card.id}.webp 600w`}
+        sizes="(max-width: 700px) 204px, 600px"
         style={{
           objectPosition: `50% ${((card.winCenterY - 0.344) / 0.312) * 100}%`,
         }}
         width={600}
         height={925}
-        decoding="async"
+        fetchPriority={priority ? "high" : "low"}
+        decoding={priority ? "sync" : "async"}
         draggable={false}
         alt=""
       />

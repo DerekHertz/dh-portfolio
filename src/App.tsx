@@ -1,5 +1,6 @@
 import {
-  lazy,
+  Component,
+  type ReactNode,
   Suspense,
   useEffect,
   useEffectEvent,
@@ -9,16 +10,34 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { SceneStage } from "./scenes/SceneStage";
-import { About, Resume } from "./scenes/Profile";
 import { SoundProvider, SoundKey } from "./system/sound";
-import { Deck } from "./scenes/Deck";
-import { Contact } from "./scenes/Contact";
 import { DeskFooter } from "./scenes/Desk";
 import { Precipitation, useLighting } from "./scenes/Lighting";
-import { Pocket } from "./scenes/Pocket";
 import { currentRoute, pages, publicPages, type Page } from "./routes";
 import { promoteRoute, routeIntent, scheduleIdle } from "./scenes/sceneAssets";
+import {
+  Pocket,
+  Deck,
+  Contact,
+  About,
+  Resume,
+  System,
+  preloadRoute,
+  Runner,
+  SpecSheet,
+  CatPcb,
+} from "./scenes/routeModules";
 import "./styles.css";
+
+// Synchronous component fixtures mount App directly, bypassing main.tsx.
+if (import.meta.env.MODE === "test") {
+  await Promise.all([
+    ...Object.keys(publicPages).map((page) => preloadRoute(page as Page)),
+    Runner.preload(),
+    CatPcb.preload(),
+    SpecSheet.preload(),
+  ]);
+}
 
 function focusHeading() {
   const title = document.querySelector("main h1");
@@ -28,22 +47,24 @@ function focusHeading() {
   }
 }
 
-const System = lazy(async () => {
-  try {
-    const { System } = await import("./system/System");
-    return { default: System };
-  } catch {
-    return { default: CatalogError };
+class RouteBoundary extends Component<
+  { children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
   }
-});
-
-function CatalogError() {
-  return (
-    <p role="alert">
-      Design system unavailable.{" "}
-      <button onClick={() => window.location.reload()}>Retry</button>
-    </p>
-  );
+  render() {
+    return this.state.failed ? (
+      <p role="alert">
+        {currentRoute() === "system" ? "Design system" : "Page"} unavailable.{" "}
+        <button onClick={() => window.location.reload()}>Retry</button>
+      </p>
+    ) : (
+      this.props.children
+    );
+  }
 }
 
 function CatalogHeading() {
@@ -71,30 +92,39 @@ function Shell() {
   );
   useEffect(() => scheduleIdle(screen), [screen]);
   useEffect(() => {
-    function navigate() {
+    let generation = 0;
+    async function navigate() {
+      const request = ++generation;
       const next = currentRoute();
       promote(next);
       if (next === previous.current) return;
+      await preloadRoute(next);
+      const current = () => request === generation && currentRoute() === next;
+      if (!current()) return;
       if (
         next !== "system" &&
         previous.current !== "system" &&
         document.startViewTransition &&
         window.matchMedia("(prefers-reduced-motion: no-preference)").matches
       ) {
-        const transition = document.startViewTransition(() =>
-          flushSync(() => setScreen(currentRoute())),
-        );
+        const transition = document.startViewTransition(() => {
+          if (current()) flushSync(() => setScreen(currentRoute()));
+        });
         // A newer hash can supersede the snapshot before it is ready. The
-        // update callback still runs and reads the latest destination.
+        // superseded callback must never mount an unloaded destination.
         transition.ready.catch((error) => {
           if (error.name !== "AbortError") throw error;
         });
       } else {
-        setScreen(next);
+        flushSync(() => setScreen(next));
       }
     }
     window.addEventListener("hashchange", navigate);
-    return () => window.removeEventListener("hashchange", navigate);
+    if (currentRoute() !== previous.current) void navigate();
+    return () => {
+      generation++;
+      window.removeEventListener("hashchange", navigate);
+    };
   }, []);
   useLayoutEffect(() => {
     if (previous.current === screen) return;
@@ -156,24 +186,30 @@ function Shell() {
         <SoundKey />
       </header>
       {screen === "system" ? (
-        <Catalog focus={previous.current !== "system"} />
+        <RouteBoundary key={screen}>
+          <Catalog focus={previous.current !== "system"} />
+        </RouteBoundary>
       ) : (
         <SceneStage route={screen} lighting={lighting}>
-          {screen === "home" ? (
-            <Pocket
-              level={level}
-              onFeed={() => setLevel((n) => n + 1)}
-              lighting={lighting}
-            />
-          ) : screen === "projects" ? (
-            <Deck />
-          ) : screen === "about" ? (
-            <About />
-          ) : screen === "resume" ? (
-            <Resume />
-          ) : (
-            <Contact />
-          )}
+          <RouteBoundary key={screen}>
+            <Suspense fallback={null}>
+              {screen === "home" ? (
+                <Pocket
+                  level={level}
+                  onFeed={() => setLevel((n) => n + 1)}
+                  lighting={lighting}
+                />
+              ) : screen === "projects" ? (
+                <Deck />
+              ) : screen === "about" ? (
+                <About />
+              ) : screen === "resume" ? (
+                <Resume />
+              ) : (
+                <Contact />
+              )}
+            </Suspense>
+          </RouteBoundary>
         </SceneStage>
       )}
       {screen !== "system" && <DeskFooter level={level} lighting={lighting} />}

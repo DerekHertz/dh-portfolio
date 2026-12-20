@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { afterFirstPaint } from "../scenes/sceneAssets";
 import { OpticalLight } from "../scenes/OpticalLight";
 import { readFileSync } from "node:fs";
 
@@ -15,14 +16,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function mountDesk() {
+function mountDesk(parallel = false) {
+  let complete = false;
+  const linkStatus = vi.fn(() => true);
+  const completion = vi.fn(() => complete);
   const drawArrays = vi.fn();
   const noop = () => {};
   const gl = {
     createProgram: () => ({}),
     createTexture: () => ({}),
     createShader: () => ({}),
-    getProgramParameter: () => true,
+    LINK_STATUS: 0x8b82,
+    getProgramParameter: (_: unknown, parameter: number) =>
+      parameter === 0x91b1 ? completion() : linkStatus(),
     isContextLost: () => false,
     attachShader: noop,
     shaderSource: noop,
@@ -31,7 +37,7 @@ function mountDesk() {
     useProgram: noop,
     bindTexture: noop,
     texParameteri: noop,
-    texImage2D: noop,
+    texImage2D: vi.fn(),
     generateMipmap: noop,
     getUniformLocation: noop,
     uniform1f: noop,
@@ -41,12 +47,19 @@ function mountDesk() {
     deleteShader: noop,
     deleteProgram: noop,
     deleteTexture: noop,
-    getExtension: noop,
+    getExtension: (name: string) =>
+      parallel && name === "KHR_parallel_shader_compile"
+        ? { COMPLETION_STATUS_KHR: 0x91b1 }
+        : null,
     drawArrays,
   };
+  let initialSize: number[] = [];
   const getContext = vi
     .spyOn(HTMLCanvasElement.prototype, "getContext")
-    .mockReturnValue(gl as unknown as WebGL2RenderingContext);
+    .mockImplementation(function (this: HTMLCanvasElement) {
+      initialSize = [this.width, this.height];
+      return gl as unknown as WebGL2RenderingContext;
+    });
   vi.stubGlobal("WebGL2RenderingContext", class {});
   vi.stubGlobal("devicePixelRatio", 2);
   vi.stubGlobal("innerWidth", 1440);
@@ -61,7 +74,12 @@ function mountDesk() {
     "Image",
     class {
       onload?: () => void;
-      set src(_value: string) {
+      private url = "";
+      get src() {
+        return this.url;
+      }
+      set src(value: string) {
+        this.url = value;
         this.onload?.();
       }
     },
@@ -97,9 +115,20 @@ function mountDesk() {
   const { container, rerender } = render(desk(0));
   const canvas = container.querySelector("canvas")!;
   const dialog = container.querySelector("dialog")!;
-  expect(drawArrays).toHaveBeenCalledOnce();
+  expect(getContext).not.toHaveBeenCalled();
+  act(() => tick(0));
+  expect(getContext).not.toHaveBeenCalled();
+  act(() => tick(0));
+  if (!parallel) expect(drawArrays).toHaveBeenCalledOnce();
   return {
+    linkStatus,
+    completion,
+    upload: gl.texImage2D,
+    finish: () => {
+      complete = true;
+    },
     getContext,
+    initialSize,
     canvas,
     dialog,
     tick,
@@ -111,6 +140,77 @@ function mountDesk() {
     },
   };
 }
+
+it("waits for content paint and cancels pending GPU work on unmount", () => {
+  vi.useFakeTimers();
+  try {
+    let notify!: PerformanceObserverCallback;
+    const disconnect = vi.fn();
+    const observe = vi.fn();
+    vi.stubGlobal(
+      "PerformanceObserver",
+      class {
+        static supportedEntryTypes = ["paint"];
+        constructor(callback: PerformanceObserverCallback) {
+          notify = callback;
+        }
+        observe = observe;
+        disconnect = disconnect;
+      },
+    );
+    const start = vi.fn();
+    const cancel = afterFirstPaint(start);
+    expect(observe).toHaveBeenCalledWith({ type: "paint", buffered: true });
+    const paint = (name: string) =>
+      notify(
+        {
+          getEntriesByName: (type: string) =>
+            type === name ? [{ startTime: performance.now() }] : [],
+        } as unknown as PerformanceObserverEntryList,
+        {} as PerformanceObserver,
+      );
+    paint("first-paint");
+    vi.advanceTimersByTime(1000);
+    expect(start).not.toHaveBeenCalled();
+    paint("first-contentful-paint");
+    expect(disconnect).toHaveBeenCalled();
+    vi.advanceTimersByTime(559);
+    expect(start).not.toHaveBeenCalled();
+    cancel();
+    vi.advanceTimersByTime(1000);
+    expect(start).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("waits for parallel shader completion before checking the link, uploading or drawing", () => {
+  const { tick, finish, completion, linkStatus, upload, drawArrays } =
+    mountDesk(true);
+  act(() => tick(16));
+  expect(completion).toHaveBeenCalled();
+  expect(linkStatus).not.toHaveBeenCalled();
+  expect(upload).not.toHaveBeenCalled();
+  expect(drawArrays).not.toHaveBeenCalled();
+  finish();
+  act(() => tick(16));
+  expect(linkStatus).toHaveBeenCalledOnce();
+  expect(upload).toHaveBeenCalledOnce();
+  expect(drawArrays).toHaveBeenCalledOnce();
+});
+
+it("returns to the CSS desk on context loss and repaints on restore", () => {
+  const { canvas, getContext, drawArrays } = mountDesk();
+  expect(canvas.dataset.ready).toBe("true");
+  const loss = new Event("webglcontextlost", { cancelable: true });
+  fireEvent(canvas, loss);
+  expect(loss.defaultPrevented).toBe(true);
+  expect(canvas.dataset.ready).toBeUndefined();
+  fireEvent(canvas, new Event("webglcontextrestored"));
+  expect(getContext).toHaveBeenCalledTimes(2);
+  expect(drawArrays).toHaveBeenCalledTimes(2);
+  expect(canvas.dataset.ready).toBe("true");
+});
 
 it("requests low-power WebGL2", () => {
   const { getContext } = mountDesk();
@@ -137,8 +237,9 @@ it("leaves inherited desk styles untouched on pointer movement", () => {
   expect(optical).not.toContain("--pointer-");
 });
 
-it("caps a Retina desk at 1080p", () => {
-  const { canvas } = mountDesk();
+it("sizes the Retina desk before WebGL allocates its first drawing buffer", () => {
+  const { canvas, initialSize } = mountDesk();
+  expect(initialSize).toEqual([canvas.width, canvas.height]);
   expect(canvas.width * canvas.height).toBeLessThanOrEqual(2_073_600);
 });
 

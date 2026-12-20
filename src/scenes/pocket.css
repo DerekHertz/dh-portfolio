@@ -26,54 +26,6 @@
 .home .intro .jelly {
   font-size: clamp(12px, min(1.29vw, 2.2svh), 28px);
 }
-.hero {
-  display: grid;
-  width: 100%;
-  max-width: 2140px;
-  margin: auto;
-  grid-template-columns: 37% 63%;
-  align-items: center;
-  flex: 1;
-  padding: 0 var(--gutter);
-}
-.intro {
-  position: relative;
-  z-index: 1;
-  padding-block: 32px;
-}
-.intro .label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: clamp(12px, 1.3vw, 22px);
-}
-.intro .label svg {
-  color: var(--lychee);
-  font-size: 1.4em;
-}
-.intro h1 {
-  position: relative;
-  margin: 3% 0 1% -3%;
-  width: 105%;
-}
-.intro img,
-.device img {
-  width: 100%;
-  height: auto;
-}
-.tagline {
-  font-size: clamp(19px, 2.05vw, 36px);
-  line-height: 1.16;
-  letter-spacing: -0.012em;
-  font-weight: 530;
-  text-wrap: balance;
-  max-width: 27ch;
-  margin: 4% 0 8%;
-}
-.intro .jelly {
-  font-size: clamp(12px, 1.38vw, 22px);
-  padding: 1.24em 1.95em;
-}
 .signature img {
   display: block;
   filter: drop-shadow(1px 2px 0 #482451) drop-shadow(0 2px 2px #9655824a);
@@ -89,7 +41,13 @@
 .home .collection .device {
   position: absolute;
   aspect-ratio: 1350 / 1165;
-  --shell: url(/art/pocket-shell.webp);
+}
+.home .collection .device::before,
+.home .collection .cat-pcb::before {
+  --shell: var(--plate, linear-gradient(transparent, transparent));
+}
+.home .collection > :is(.desk-camera, .desk-disk) {
+  --object-mask: var(--plate, linear-gradient(transparent, transparent));
 }
 .home .collection .device::after {
   inset: -2.3% 12.5% auto 0;
@@ -228,40 +186,10 @@
     opacity: 1;
   }
 }
-.level {
-  gap: 4px;
-  white-space: nowrap;
-}
-.level svg {
-  font-size: 22px;
-  color: var(--lychee);
-}
-.level svg:first-child {
-  color: var(--berry);
-  margin-right: 6px;
-  font-size: 28px;
-}
-.level span {
-  margin-left: 6px;
-}
-@media (max-width: 380px), (min-width: 701px) and (max-width: 960px) {
-  .level svg:not(:first-child) {
-    display: none;
-  }
-}
-.system-link {
-  font-size: 1.25em;
-}
 @media (max-width: 960px) {
-  .hero {
-    grid-template-columns: 41% 59%;
-  }
   .home .hero {
     padding-inline: var(--gutter);
     grid-template-columns: 36% 64%;
-  }
-  .intro .jelly {
-    padding-inline: 1.3em;
   }
 }
 @media (min-width: 701px) and (max-aspect-ratio: 9/10) {
@@ -274,6 +202,7 @@
     width: min(88vw, 57svh, 920px);
   }
   .home .intro {
+    width: 100%;
     text-align: center;
     padding: 16px 0;
   }
@@ -295,26 +224,6 @@
   }
 }
 @media (max-width: 700px) {
-  .hero {
-    grid-template-columns: 100%;
-    justify-items: center;
-  }
-  .intro {
-    text-align: center;
-    padding: 12px 0;
-  }
-  .intro .label {
-    justify-content: center;
-  }
-  .intro h1 {
-    width: min(62vw, 290px);
-    margin: 8px auto;
-  }
-  .tagline {
-    margin: 8px auto 16px;
-    max-width: 32ch;
-    font-size: 17px;
-  }
   .home .hero {
     grid-template-columns: 100%;
     align-content: center;
@@ -323,6 +232,7 @@
     width: min(100%, 75svh, 550px);
   }
   .home .intro {
+    width: 100%;
     padding-block: 9px;
   }
   .home .intro .tagline {
@@ -332,24 +242,15 @@
   .home .intro .jelly {
     font-size: 12px;
   }
-  .foot {
-    flex-wrap: wrap;
-    padding-block: 8px;
-    gap: 2px 10px;
-  }
+}
 
-  .level svg {
-    font-size: 15px;
-  }
-  .level svg:first-child {
-    font-size: 18px;
-    margin: 0;
-  }
-  .level {
-    font-size: 10px;
-    gap: 2px;
+/* Below 425px the finished Michroma label wraps onto two lines. */
+@media (max-width: 424px) {
+  .home .location {
+    flex-basis: 100%;
   }
 }
+
 .home .intro .jelly {
   position: relative;
   padding-inline: 4.15em 1.15em;
@@ -359,7 +260,7 @@
 .project-fan {
   position: absolute;
   width: 3.75em;
-  aspect-ratio: 3/4;
+  aspect-ratio: 529 / 816;
   left: -1em;
   top: 50%;
   translate: 0 -50%;

@@ -56,6 +56,150 @@ test("the direct system reference keeps the five public links on one line", asyn
   }
 });
 
+for (const [width, height] of [
+  [390, 844],
+  [1440, 900],
+]) {
+  test(`Projects restores its layout after going offline at ${width}px`, async (t) => {
+    const page = await opticalPage(t);
+    await page.setViewportSize({ width, height });
+    await page.goto(server.resolvedUrls.local[0]);
+    const contact = page.locator('nav a[href="#contact"]');
+    const projects = page.locator('nav a[href="#projects"]');
+    await contact.hover();
+    await page.waitForLoadState("networkidle");
+    const stage = await page.locator(".scene-stage").elementHandle();
+    const assets = "**/assets/**";
+    await page.route(assets, (route) => route.abort());
+    await Promise.all([
+      ...["stylesheet", "script"].map((type) =>
+        page.waitForEvent("requestfailed", (request) =>
+          request.resourceType() === type && request.url().includes("/assets/"),
+        ),
+      ),
+      projects.hover(),
+    ]);
+    await projects.click();
+    await page.locator("main.projects [role=alert] button").waitFor();
+    await contact.click();
+    await page.locator("main.contact h1").waitFor();
+    await page.unroute(assets);
+    await projects.click();
+
+    async function deckHeight() {
+      await page.locator(".deck").waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      return page.locator(".deck").evaluate((deck) => deck.offsetHeight);
+    }
+    const recovered = await deckHeight();
+    assert.ok(await stage.evaluate((el) => el.isConnected));
+    await page.reload();
+    assert.equal(recovered, await deckHeight());
+  });
+}
+
+test("Projects recovers from a failed preload without reloading the page", async (t) => {
+  const page = await opticalPage(t);
+  const chunk = /\/Deck-[^/]+\.js(?:\?|$)/;
+  await page.route(chunk, (r) => r.abort());
+  await page.goto(server.resolvedUrls.local[0]);
+  const projects = page.locator('nav a[href="#projects"]');
+  const failed = page.waitForEvent("requestfailed", (r) => chunk.test(r.url()));
+  await projects.hover();
+  await failed;
+  // Let both the modulepreload and the import finish failing.
+  await page.waitForLoadState("networkidle");
+  await page.unroute(chunk);
+  const stage = await page.locator(".scene-stage").elementHandle();
+  async function visitProjects() {
+    await projects.click();
+    return page
+      .locator("main.projects :is(h1, [role=alert])")
+      .first()
+      .textContent();
+  }
+  const first = await visitProjects();
+  await page.locator('nav a[href="#contact"]').click();
+  await page.locator("main.contact h1").waitFor();
+  assert.equal(await visitProjects(), "Rewind Rumble");
+  assert.equal(first, "Rewind Rumble");
+  assert.ok(await stage.evaluate((el) => el.isConnected));
+});
+
+test("a route that failed to render can be revisited after reconnecting", async (t) => {
+  const page = await opticalPage(t);
+  const chunk = /\/Deck-[^/]+\.js(?:\?|$)/;
+  await page.route(chunk, (r) => r.abort());
+  await page.goto(server.resolvedUrls.local[0] + "#projects");
+  await page.getByText(/Page unavailable/).waitFor({ timeout: 5000 });
+  const stage = await page.locator(".scene-stage").elementHandle();
+  await page.unroute(chunk);
+  await page.locator('nav a[href="#contact"]').click();
+  await page.locator("main.contact h1").waitFor();
+  await page.locator('nav a[href="#projects"]').click();
+  assert.equal(
+    await page
+      .locator("main.projects :is(h1, [role=alert])")
+      .first()
+      .textContent(),
+    "Rewind Rumble",
+  );
+  assert.ok(await stage.evaluate((el) => el.isConnected));
+});
+
+async function holdChunk(page, pattern) {
+  const { promise, resolve } = Promise.withResolvers();
+  await page.route(pattern, async (route) => {
+    await promise;
+    await route.continue();
+  });
+  return resolve;
+}
+
+for (const fromBack of [false, true]) {
+  test(
+    "a slow spec sheet keeps the requested project after paging from " +
+      (fromBack ? "the card back" : "the toolbar"),
+    async (t) => {
+      const page = await opticalPage(t);
+      if (!fromBack) await page.setViewportSize({ width: 390, height: 844 });
+      const release = await holdChunk(page, /\/SpecSheet-[^/]+\.js$/);
+      await page.goto(server.resolvedUrls.local[0] + "#projects");
+      const paging = page.locator(".paging .spec-key");
+      if (fromBack) {
+        await page.getByRole("button", { name: "Flip card" }).click();
+        await page.locator('[data-back="true"] .spec-key').click();
+      } else await paging.click();
+      await page.getByRole("button", { name: "Next project" }).click();
+      await page
+        .getByRole("heading", { name: "After Class", level: 1 })
+        .waitFor();
+      release();
+      const dialog = page.getByRole("dialog");
+      const title = await dialog.locator("h2").innerText();
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "detached" });
+      assert.equal(title, "Rewind Rumble");
+      assert.ok(await paging.evaluate((el) => el === document.activeElement));
+    },
+  );
+}
+
+test("a slow Cat PCB restores focus to Under the Hood", async (t) => {
+  const page = await opticalPage(t);
+  const release = await holdChunk(page, /\/CatPcb-[^/]+\.js$/);
+  await page.goto(server.resolvedUrls.local[0]);
+  const trigger = page.locator(".cat-pcb");
+  await trigger.click();
+  await page.getByRole("button", { name: "Feed pet" }).click();
+  release();
+  const dialog = page.getByRole("dialog");
+  await dialog.waitFor();
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "detached" });
+  assert.ok(await trigger.evaluate((el) => el === document.activeElement));
+});
+
 test("phone dialogs keep their frame and controls within reach", async (t) => {
   const page = await browser.newPage({ reducedMotion: "reduce" });
   t.after(() => page.close());
@@ -101,6 +245,7 @@ test("phone dialogs keep their frame and controls within reach", async (t) => {
 test("narrow Home puts the intro above the hardware and the notes below", async (t) => {
   const page = await opticalPage(t);
   await page.goto(server.resolvedUrls.local[0] + "#home");
+  await page.locator("main h1").waitFor();
   await page.evaluate(() => document.fonts.ready);
   for (const [width, height] of [
     [320, 720],
@@ -207,6 +352,40 @@ test("Work Index exposes all ten projects and their evidence without JavaScript"
       }
     }
   }
+});
+
+test("a slow Projects import cannot replace a newer route or steal focus", async (t) => {
+  const page = await opticalPage(t, "no-preference");
+  page.setDefaultTimeout(8000);
+  const pending = Promise.withResolvers();
+  const requested = page.waitForRequest("**/assets/Deck-*.js");
+  await page.route("**/assets/Deck-*.js", async (route) => {
+    await pending.promise;
+    await route.continue();
+  });
+  await page.goto(server.resolvedUrls.local[0] + "#home");
+  const heading = page.locator(".home h1");
+  await heading.waitFor();
+  const projects = page.locator('nav a[href="#projects"]');
+  const response = page.waitForResponse("**/assets/Deck-*.js");
+  try {
+    await projects.click();
+    await requested;
+    assert.ok(await heading.isVisible());
+    await page.locator('nav a[href="#contact"]').click();
+    await page.locator(".contact h1:focus").waitFor();
+  } finally {
+    pending.resolve();
+  }
+  await (await response).finished();
+  await page.evaluate(() =>
+    Promise.allSettled(
+      document.getAnimations()
+        .filter((a) => a instanceof CSSTransition)
+        .map((a) => a.finished),
+    ),
+  );
+  assert.ok(await page.locator(".contact h1:focus").isVisible());
 });
 
 test("Work Index and social links fit beside the desk controls on every route", async (t) => {
@@ -582,6 +761,7 @@ test("Night About scrolls vertically without drifting sideways over Work", async
 test("all ten backs keep actions reachable and only products offer proof", async (t) => {
   const page = await opticalPage(t);
   await page.goto(server.resolvedUrls.local[0] + "#projects");
+  await page.locator("main h1").waitFor();
   await page.evaluate(() => document.fonts.ready);
   for (const viewport of deskViewports) {
     await page.setViewportSize(viewport);
@@ -598,6 +778,7 @@ test("all ten backs keep actions reachable and only products offer proof", async
       await checkBack(back, i);
       await back.getByRole("button", { name: "Hardware Spec Sheet" }).click();
       const dialog = page.getByRole("dialog");
+      await dialog.waitFor();
       assert.deepEqual(
         await dialog.getByRole("tab").allTextContents(),
         i < 3 ? ["90-Second Spec", "Inspect Proof"] : ["90-Second Spec"],
@@ -1241,6 +1422,7 @@ for (const renderer of ["webgpu", "fallback"]) {
       const page = await opticalPage(t, "no-preference");
       if (renderer === "fallback") await page.addInitScript(disable3d);
       await page.goto(server.resolvedUrls.local[0] + "#projects");
+      await page.locator("main h1").waitFor();
       await page.evaluate(() => document.fonts.ready);
       for (const viewport of deskViewports) {
         await page.setViewportSize(viewport);
@@ -1374,6 +1556,7 @@ test("static plates survive unavailable WebGPU and reduced motion", async (t) =>
 test("recessed fronts turn in place and focused flip-back clears every title", async (t) => {
   const page = await opticalPage(t);
   await page.goto(server.resolvedUrls.local[0] + "#projects");
+  await page.locator("main h1").waitFor();
   await page.evaluate(() => document.fonts.ready);
   for (const viewport of viewerViewports) {
     await page.setViewportSize(viewport);
@@ -2062,7 +2245,10 @@ test("shell reflections are masked and printing stays on tabs and bezels", async
       [".cat-pcb", "cat-pcb"],
     ]) {
       const { mask, ink } = await layer(selector);
-      assert.ok(mask.includes(plate + ".webp"), selector);
+      const src = await page
+        .locator(selector + " > img")
+        .evaluate((img) => img.currentSrc);
+      assert.ok(src.includes("/art/" + plate) && mask.includes(src), selector);
       if (time === "Day") assert.match(ink, /linear-gradient/);
       else assert.match(ink, /58afff.*ff9867/i);
     }
@@ -2291,6 +2477,7 @@ test("rain and snow only change pixels in the projected glass", async (t) => {
 test("optical grading leaves opaque embroidery unchanged in day and night rain", async (t) => {
   const page = await opticalPage(t);
   await page.goto(server.resolvedUrls.local[0] + "#home");
+  await page.locator("main h1").waitFor();
   await page.evaluate(() =>
     Promise.all([...document.images].map((image) => image.decode())),
   );
@@ -2627,6 +2814,7 @@ for (const viewport of viewerViewports) {
     page.setDefaultTimeout(8000);
     await page.setViewportSize(viewport);
     await page.goto(server.resolvedUrls.local[0] + "#home");
+    await page.locator("main h1").waitFor();
     await page.evaluate(() => document.fonts.ready);
     const lcd = page.locator(".device .lcd");
     for (const time of ["Day", "Night"]) {
@@ -2903,6 +3091,7 @@ for (const motion of ["reduce", "no-preference"]) {
     t.after(() => page.close());
     await page.route("https://api.open-meteo.com/**", (route) => route.abort());
     await page.goto(server.resolvedUrls.local[0]);
+    await page.locator("main h1").waitFor();
     await page.evaluate(() => document.fonts.ready);
     const button = (name) => page.getByRole("button", { name, exact: true });
     const geometry = () =>

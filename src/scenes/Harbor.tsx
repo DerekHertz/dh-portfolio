@@ -1,4 +1,4 @@
-import { MagnifyingGlassPlus } from "@phosphor-icons/react";
+import { LCD } from "./Pocket";
 import {
   memo,
   useEffect,
@@ -10,7 +10,6 @@ import {
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
-  type ReactNode,
 } from "react";
 import {
   advance,
@@ -24,7 +23,7 @@ import {
 } from "./runnerEngine";
 import { cats } from "../content";
 import { PixelCat } from "./PixelCat";
-import { Precipitation, type Lighting } from "./Lighting";
+import type { Lighting } from "./Lighting";
 
 import {
   advanceCatGame,
@@ -49,99 +48,6 @@ import "./cat-games.css";
 
 type Cat = (typeof cats)[number];
 const RunnerCat = memo(PixelCat);
-
-export function Harbor({
-  lighting,
-  cat,
-  selected,
-  fed,
-  level,
-  inspect,
-  start,
-}: {
-  lighting: Lighting;
-  cat: Cat;
-  selected: boolean;
-  fed: boolean;
-  level: number;
-  inspect: () => void;
-  start: () => void;
-}) {
-  const line = fed
-    ? cat.name + " +1 HP"
-    : selected
-      ? cat.line
-      : "Feed me code!";
-  return (
-    <LCD lighting={lighting}>
-      <button className="lcd-play" onClick={start}>
-        Play
-      </button>
-      <div className="resident" key={cat.name + level} aria-hidden="true">
-        <PixelCat name={cat.name} fed={fed} />
-      </div>
-      {fed && (
-        <div className="feed-fx" key={level} aria-hidden="true">
-          ♥
-        </div>
-      )}
-      <div role="status" className="dialogue">
-        <button
-          className="speech"
-          aria-haspopup="dialog"
-          aria-label={line + " See " + cat.name + " up close"}
-          onClick={inspect}
-        >
-          {selected && !fed && <b>{cat.name}</b>}
-          <span key={cat.name + level}>{line}</span>
-          <MagnifyingGlassPlus aria-hidden="true" weight="bold" />
-        </button>
-      </div>
-    </LCD>
-  );
-}
-
-function LCD({
-  lighting,
-  children,
-  game,
-}: {
-  game?: Game;
-  lighting: Lighting;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      className="lcd"
-      data-game={game}
-      data-light={lighting.light}
-      data-sky={lighting.settings.sky}
-    >
-      {(!game || game === "runner") && (
-        <div className="harbor" aria-hidden="true">
-          {lighting.conditions.night && <div className="stars" />}
-          <div className="ripples" />
-          <svg className="junk" viewBox="0 0 32 22" shapeRendering="crispEdges">
-            <path d="M0 20H32V21H0" fill="#e3feff" />
-            <path
-              d="M1 15H31L27 20H6ZM8 4H9V16H8ZM19 0H20V17H19Z"
-              fill="#0e183c"
-            />
-            <path d="M4 16H29L27 18H6Z" fill="#b72335" />
-            <path
-              d="M9 3L3 8V13L12 14V8ZM20 1L15 6V13L28 14L26 7Z"
-              fill="#ff4b38"
-              stroke="#4d1730"
-            />
-            <path d="M4 9H11M4 11H12M16 7H26M15 10H27" stroke="#992034" />
-          </svg>
-          <Precipitation {...lighting.conditions} />
-        </div>
-      )}
-      {children}
-    </div>
-  );
-}
 
 type RunnerProps = {
   lighting: Lighting;

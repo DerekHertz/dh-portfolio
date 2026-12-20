@@ -809,3 +809,31 @@
     display: none;
   }
 }
+
+/* Start with a flat stack before setting up the 3D flip layers. */
+.deck[data-painted="false"] .trading-card {
+  perspective: none;
+}
+.deck[data-painted="false"] .card-turn {
+  transform-style: flat;
+}
+.deck[data-painted="false"] .card-back:empty,
+.deck[data-painted="false"] .card-rim::after,
+.deck[data-painted="false"] .card-front::after,
+.deck[data-painted="false"] .card-front::before {
+  display: none;
+}
+.deck[data-painted="false"] .card-front {
+  background: #e4e4ea;
+  box-shadow: 0 1cqw 2cqw #30032975;
+}
+.deck[data-painted="false"] .card-rim {
+  mask: none;
+  background: none;
+  box-shadow:
+    inset 0 0 0 0.4cqw #9ef8ff,
+    inset 0 0 0 1.6cqw var(--foil);
+}
+.deck[data-painted="false"] .card-effect {
+  background: #f8f1e3;
+}

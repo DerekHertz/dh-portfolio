@@ -3,6 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      function preloadImage(href, imageSrcset, imageSizes) {
+        const link = document.createElement("link");
+        Object.assign(link, { rel: "preload", as: "image", fetchPriority: "high", href, imageSrcset, imageSizes });
+        document.head.append(link);
+      }
+      if (["", "#home", "#arcade"].includes(location.hash)) {
+        preloadImage("/art/pocket-shell.webp", "/art/pocket-shell-512.webp 512w, /art/pocket-shell.webp 1024w", "(max-width: 700px) 62vw, 35vw");
+      } else if (location.hash === "#projects") {
+        for (const id of ["RewindRumble", "after-class", "UnderWraps"]) {
+          const plate = "/art/deck/" + id;
+          preloadImage(plate + ".webp", plate + "-360.webp 360w, " + plate + ".webp 600w", "(max-width: 700px) 204px, 600px");
+        }
+      }
+    </script>
     <title>Derek Hertzell • Software Engineer</title>
     <meta name="description" content="Explore Derek Hertzell’s software projects, engineering notes, and resume through a collection of early-2000s gadgets." />
     <link rel="canonical" href="https://derekhertzell.dev/" />

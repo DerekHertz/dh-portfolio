@@ -1,18 +1,27 @@
+import "@fontsource/press-start-2p/latin-400.css";
 import { useCharmPhysics } from "./useCharmPhysics";
 import type { Game } from "./catGames";
-import { useLayoutEffect, useState } from "react";
+import { type ReactNode, useLayoutEffect, useState } from "react";
 import { flushSync } from "react-dom";
-import { PawPrint } from "@phosphor-icons/react";
-import { type Lighting } from "./Lighting";
-import { Harbor, Runner } from "./Harbor";
-import { Collection } from "./Collection";
+import { MagnifyingGlassPlus, PawPrint } from "@phosphor-icons/react";
+import { PixelCat } from "./PixelCat";
+import { Precipitation, type Lighting } from "./Lighting";
+import { Runner, CatPcb } from "./routeModules";
+import { Collection, matchReflection } from "./Collection";
 import { DeskNotes } from "./DeskNotes";
 import { cats, projects } from "../content";
 import { JellyButton, Switcher, WindowPanel } from "../system/ui";
 import { useSound } from "../system/sound";
+// The PCB trigger and note placement are visible before its dialog opens.
+import "./cat-pcb.css";
 import "./pocket.css";
-import { CatPcb } from "./CatPcb";
 import { routeIntent } from "./sceneAssets";
+
+const charmSizes = {
+  Momo: { width: 710, height: 837 },
+  Gojo: { width: 756, height: 736 },
+  Fuji: { width: 694, height: 875 },
+};
 
 export function Pocket({
   level,
@@ -43,6 +52,13 @@ export function Pocket({
   const staged = playing && enlarged;
   const [inspecting, setInspecting] = useState(false);
   const [workbench, setWorkbench] = useState(false);
+  useLayoutEffect(() => {
+    // Restore the opener before WindowPanel captures focus on a cold load.
+    if (workbench)
+      document.querySelector<HTMLButtonElement>(".cat-pcb")?.focus({
+        preventScroll: true,
+      });
+  }, [workbench]);
   const { device, impulse, nudge } = useCharmPhysics();
   useLayoutEffect(() => {
     if (!staged) return;
@@ -102,6 +118,8 @@ export function Pocket({
           <h1 className="signature">
             <img
               src="/art/wordmark-chrome.webp"
+              srcSet="/art/wordmark-chrome-640.webp 640w, /art/wordmark-chrome.webp 1090w"
+              sizes="(max-width: 700px) 84vw, 34vw"
               alt="Derek Hertzell"
               width="1090"
               height="572"
@@ -125,7 +143,10 @@ export function Pocket({
               {projects.map(({ repo }) => (
                 <img
                   key={repo}
-                  src={"/art/" + repo + ".webp"}
+                  src={"/art/fan/" + repo + ".webp"}
+                  width="180"
+                  height="278"
+                  decoding="async"
                   fetchPriority="low"
                   alt=""
                   draggable="false"
@@ -139,7 +160,7 @@ export function Pocket({
           <Collection
             onInspect={() => {
               play(640);
-              setWorkbench(true);
+              CatPcb.open(() => setWorkbench(true));
             }}
           >
             <div
@@ -152,9 +173,12 @@ export function Pocket({
                 <span className="ring-glint" aria-hidden="true" />
                 <img
                   src="/art/pocket-shell.webp"
+                  srcSet="/art/pocket-shell-512.webp 512w, /art/pocket-shell.webp 1024w"
+                  sizes="(max-width: 700px) 62vw, 35vw"
                   width="1024"
                   height="1024"
                   alt="Cherry-red pocket pet"
+                  onLoad={matchReflection}
                   fetchPriority="high"
                 />
                 {playing ? (
@@ -171,7 +195,7 @@ export function Pocket({
                 ) : (
                   <>
                     <Harbor
-                      start={() => setPlaying(true)}
+                      start={() => Runner.open(() => setPlaying(true))}
                       lighting={lighting}
                       cat={active}
                       selected={selected !== null}
@@ -210,23 +234,31 @@ export function Pocket({
                     />
                   </>
                 )}
-                {cats.map(({ name }, i) => (
-                  <button
-                    key={name}
-                    className={"charm " + name}
-                    data-name={name}
-                    aria-label={"Meet " + name}
-                    aria-pressed={i === selected}
-                    onPointerMove={(e) => nudge(i, e)}
-                    onClick={() => select(i)}
-                  >
-                    <img
-                      src={"/art/charm-" + name.toLowerCase() + ".webp"}
-                      draggable={false}
-                      alt=""
-                    />
-                  </button>
-                ))}
+                {cats.map(({ name }, i) => {
+                  const src = "/art/charm-" + name.toLowerCase();
+                  const { width, height } = charmSizes[name];
+                  return (
+                    <button
+                      key={name}
+                      className={"charm " + name}
+                      data-name={name}
+                      aria-label={"Meet " + name}
+                      aria-pressed={i === selected}
+                      onPointerMove={(e) => nudge(i, e)}
+                      onClick={() => select(i)}
+                    >
+                      <img
+                        src={src + ".webp"}
+                        srcSet={`${src}-360.webp 360w, ${src}.webp ${width}w`}
+                        sizes="(max-width: 700px) 28vw, 10vw"
+                        width={width}
+                        height={height}
+                        draggable={false}
+                        alt=""
+                      />
+                    </button>
+                  );
+                })}
               </section>
             </div>
           </Collection>
@@ -254,5 +286,99 @@ export function Pocket({
         </WindowPanel>
       )}
     </>
+  );
+}
+
+type Cat = (typeof cats)[number];
+function Harbor({
+  lighting,
+  cat,
+  selected,
+  fed,
+  level,
+  inspect,
+  start,
+}: {
+  lighting: Lighting;
+  cat: Cat;
+  selected: boolean;
+  fed: boolean;
+  level: number;
+  inspect: () => void;
+  start: () => void;
+}) {
+  const line = fed
+    ? cat.name + " +1 HP"
+    : selected
+      ? cat.line
+      : "Feed me code!";
+  return (
+    <LCD lighting={lighting}>
+      <button className="lcd-play" onClick={start}>
+        Play
+      </button>
+      <div className="resident" key={cat.name + level} aria-hidden="true">
+        <PixelCat name={cat.name} fed={fed} />
+      </div>
+      {fed && (
+        <div className="feed-fx" key={level} aria-hidden="true">
+          ♥
+        </div>
+      )}
+      <div role="status" className="dialogue">
+        <button
+          className="speech"
+          aria-haspopup="dialog"
+          aria-label={line + " See " + cat.name + " up close"}
+          onClick={inspect}
+        >
+          {selected && !fed && <b>{cat.name}</b>}
+          <span key={cat.name + level}>{line}</span>
+          <MagnifyingGlassPlus aria-hidden="true" weight="bold" />
+        </button>
+      </div>
+    </LCD>
+  );
+}
+
+export function LCD({
+  lighting,
+  children,
+  game,
+}: {
+  game?: Game;
+  lighting: Lighting;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className="lcd"
+      data-game={game}
+      data-light={lighting.light}
+      data-sky={lighting.settings.sky}
+    >
+      {(!game || game === "runner") && (
+        <div className="harbor" aria-hidden="true">
+          {lighting.conditions.night && <div className="stars" />}
+          <div className="ripples" />
+          <svg className="junk" viewBox="0 0 32 22" shapeRendering="crispEdges">
+            <path d="M0 20H32V21H0" fill="#e3feff" />
+            <path
+              d="M1 15H31L27 20H6ZM8 4H9V16H8ZM19 0H20V17H19Z"
+              fill="#0e183c"
+            />
+            <path d="M4 16H29L27 18H6Z" fill="#b72335" />
+            <path
+              d="M9 3L3 8V13L12 14V8ZM20 1L15 6V13L28 14L26 7Z"
+              fill="#ff4b38"
+              stroke="#4d1730"
+            />
+            <path d="M4 9H11M4 11H12M16 7H26M15 10H27" stroke="#992034" />
+          </svg>
+          <Precipitation {...lighting.conditions} />
+        </div>
+      )}
+      {children}
+    </div>
   );
 }

@@ -1,7 +1,8 @@
+import { preloadRoute } from "./routeModules";
 import type { Page } from "../routes";
 
 const assets: Record<Page, string[]> = {
-  home: ["pocket-shell", "wordmark-chrome"],
+  home: [],
   projects: [],
   about: ["camera"],
   resume: ["floppy"],
@@ -20,7 +21,6 @@ function candidateAssets(page: Page) {
   const names =
     page === "home"
       ? [
-          ...assets.home,
           ...assets.about,
           ...assets.resume,
           "harbor",
@@ -92,6 +92,7 @@ export function promoteRoute(page: Page, night: boolean) {
 export function routeIntent(page: Page) {
   function warm() {
     cancelIdle();
+    void preloadRoute(page);
     candidate = candidateAssets(page);
     prune();
     candidate.forEach(
@@ -159,8 +160,49 @@ export function scheduleIdle(page: Page) {
     prune();
     void decodeAsset(queue.shift()!, "low").then(schedule);
   }
-  // Leave the foreground and desk transforms free to finish first.
-  const timer = window.setTimeout(schedule, 650);
-  cancel = () => window.clearTimeout(timer);
+  function startTimer() {
+    const timer = window.setTimeout(schedule, 2500);
+    cancel = () => window.clearTimeout(timer);
+  }
+  if (document.readyState === "complete") startTimer();
+  else {
+    window.addEventListener("load", startTimer, { once: true });
+    cancel = () => window.removeEventListener("load", startTimer);
+  }
   return cancelIdle;
+}
+
+// Frame callbacks can run before the compositor presents the desk. Wait for
+// that first content frame before asking the GPU to allocate either canvas.
+export function afterFirstPaint(start: () => void) {
+  let timer: number | undefined;
+  let frame: number | undefined;
+  const schedule = () => {
+    // Let the first frame's raster work drain before submitting more.
+    frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(start);
+    });
+  };
+  const observer = window.PerformanceObserver?.supportedEntryTypes?.includes(
+    "paint",
+  )
+    ? new PerformanceObserver((entries) => {
+        const paint = entries.getEntriesByName("first-contentful-paint")[0];
+        if (!paint) return;
+        observer?.disconnect();
+        // Give the compositor one desk transition (scene-plane, 560ms)
+        // to rasterize the plates and finish the entrance animation.
+        // A buffered entry on a later navigation needs no extra delay.
+        const remaining = paint.startTime + 560 - performance.now();
+        if (remaining > 0) timer = window.setTimeout(schedule, remaining);
+        else schedule();
+      })
+    : undefined;
+  if (observer) observer.observe({ type: "paint", buffered: true });
+  else schedule();
+  return () => {
+    observer?.disconnect();
+    if (timer !== undefined) clearTimeout(timer);
+    if (frame !== undefined) cancelAnimationFrame(frame);
+  };
 }

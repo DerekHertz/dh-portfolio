@@ -1,3 +1,4 @@
+import "@fontsource/racing-sans-one/latin-400.css";
 import {
   ArrowUpRight,
   FishSimple,

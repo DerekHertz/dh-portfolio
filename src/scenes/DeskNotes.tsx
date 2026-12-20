@@ -1,3 +1,4 @@
+import "@fontsource/kalam/latin-400.css";
 import { useEffect, useId, useState } from "react";
 import { useSound } from "../system/sound";
 import "./desk-notes.css";

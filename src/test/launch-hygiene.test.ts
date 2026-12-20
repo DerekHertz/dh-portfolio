@@ -98,6 +98,12 @@ it("serves the resume inline with revalidation and no sniffing", () => {
     "  Content-Disposition: inline",
     "  X-Content-Type-Options: nosniff",
     "  Cache-Control: public, max-age=0, must-revalidate",
+    "",
+    "/assets/*",
+    "  Cache-Control: public, max-age=31536000, immutable",
+    "",
+    "/art/*",
+    "  Cache-Control: public, max-age=604800, stale-while-revalidate=86400",
   ]);
 });
 

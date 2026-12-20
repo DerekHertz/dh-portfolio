@@ -1,3 +1,4 @@
+import "@fontsource/kalam/latin-400.css";
 import { useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -12,7 +13,7 @@ import { month, projectId } from "../data/resume";
 import { cats, linkedin, projects } from "../content";
 import { useSound } from "../system/sound";
 import { JellyButton, WindowPanel } from "../system/ui";
-import { CatPcb } from "./CatPcb";
+import { CatPcb } from "./routeModules";
 import { VisitorsLog } from "./VisitorsLog";
 import "./profile.css";
 
@@ -127,7 +128,10 @@ export function About() {
           <a href="#projects" className="story-projects">
             See my projects <ArrowUpRight weight="bold" />
           </a>
-          <button aria-haspopup="dialog" onClick={() => setHoodOpen(true)}>
+          <button
+            aria-haspopup="dialog"
+            onClick={() => CatPcb.open(() => setHoodOpen(true))}
+          >
             Under the Hood
           </button>
         </div>

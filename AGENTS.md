@@ -10,4 +10,6 @@ Build UI in `src/` and update the [catalog](src/system/System.tsx) with shared c
 
 Run the local server and open the browser yourself. Inspect changed routes on desktop and mobile, including reduced motion. Keep studies and captures outside the repo. Run `npm run verify` before handoff. After geometry changes, run `npm run test:motion` against the latest build.
 
+Before deploying, run `npm run test:perf` against the latest build. After deployment, run `npm run test:prod -- --lighthouse` for read-only checks and live scores.
+
 Preserve `.openai/hosting.json`, `worker/index.js`, `scripts/prepare-sites-build.mjs` and `tests/sites-worker.test.mjs`. Before a Sites handoff, run `npm run build` and `npm run test:sites`.

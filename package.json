@@ -16,7 +16,9 @@
     "format": "prettier --write src",
     "verify:formal": "node verification/draft.mjs",
     "merge-gate": "node scripts/merge-gate.mjs",
-    "verify": "npm run verify:formal && npm run build && npm test && npm run test:sites"
+    "verify": "npm run verify:formal && npm run build && npm test && npm run test:sites",
+    "test:perf": "node scripts/verify-perf.mjs",
+    "test:prod": "node scripts/verify-prod.mjs"
   },
   "dependencies": {
     "@fontsource-variable/hubot-sans": "^5.3.1",

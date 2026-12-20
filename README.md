@@ -130,6 +130,15 @@ Vite alone runs the desk. Without the Worker, Visitors Log entries stay in your 
 | `npm run sync:photos`                               | Convert images in `photos-inbox/` to WebP, strip metadata and update the camera roll.                              |
 | `npm run export:public -- --out ../public-snapshot` | Check the Git index for private data and export allowed files to an empty directory outside the repo.              |
 
+### Production verification
+
+Run `npx playwright install chromium` once on a machine with a hardware GPU. Set `DH_GPU_LOCK` to a shared lock file path when several checkouts share the GPU.
+
+- Before deployment, run `npm run build` and `npm run test:perf`. The latter serves `dist/client` on loopback with gzip and public cache rules. Lighthouse 13.9.1 checks Home and Projects on desktop and mobile. Each needs at least 90 for performance, 100 for accessibility, best practices and SEO, CLS at or below 0.02 and no errors. Raw entry limits are 320 kB JS and 45 kB CSS. Override individual budgets with `--min-performance`, `--min-accessibility`, `--min-best-practices`, `--min-seo`, `--max-cls`, `--max-js-bytes` or `--max-css-bytes`.
+- After deployment, run `npm run test:prod -- --lighthouse` to check live headers, read-only visitor journeys and edge scores. Omit `--lighthouse` for a smoke test. Use `--url <origin>` for a preview, `--skip-api` for a static build and `--expect-turnstile` to require the widget locally.
+
+Both commands accept `--out <directory>` after `--` and otherwise print a temporary report directory. Each writes `summary.json`. Lighthouse runs also write `table.md` and a JSON report per profile.
+
 ### Cloudflare Workers and D1
 
 1. Copy [`wrangler.example.jsonc`](wrangler.example.jsonc) to `wrangler.jsonc`. Choose a Worker name and a numeric namespace ID for `VISITORS_LIMITER`.

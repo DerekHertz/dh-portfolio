@@ -30,6 +30,7 @@ export const CardFront = memo(function CardFront({
         alt=""
       />
       <span className="card-rim" aria-hidden="true" />
+      <span className="card-frame" aria-hidden="true" />
       <span className="card-number">
         <small>No. </small>
         {card.slotNo}
@@ -52,13 +53,37 @@ export const CardFront = memo(function CardFront({
         {card.rank}
       </span>
       <span className="card-effect">
-        <small>Specified slot &middot; {card.stack}</small>
+        <span className="card-effect-head">
+          <small>Specified slot &middot; {card.stack}</small>
+          <small className="card-stamp" style={{ color: card.rankColors[0] }}>
+            {card.rank} &middot; DH-2001
+          </small>
+        </span>
         {card.effectCopy}
         <span className="card-tags">
           {card.tags.map((tag) => (
             <span key={tag}>{tag}</span>
           ))}
-          <b>DH</b>
+          <svg
+            className="card-crest"
+            viewBox="-26 -28 52 52"
+            aria-hidden="true"
+          >
+            <path
+              d="M-22 -6 L-24 -26 L-8 -14 L8 -14 L24 -26 L22 -6 Q22 18 0 22 Q-22 18 -22 -6 Z"
+              fill="rgba(255, 250, 240, 0.92)"
+              stroke="#3a2154"
+              strokeWidth="2.8"
+            />
+            <text
+              y="4"
+              textAnchor="middle"
+              dominantBaseline="central"
+              fill="#3a2154"
+            >
+              DH
+            </text>
+          </svg>
         </span>
       </span>
     </>

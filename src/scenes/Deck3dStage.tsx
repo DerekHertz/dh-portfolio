@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import type { ProjectCard } from "../content";
 import { useSound } from "../system/sound";
-import { createStack, type Selection } from "./deck3dEngine";
+import { createStack, warmDeckBlobs, type Selection } from "./deck3dEngine";
 
 type Props = {
   cards: readonly ProjectCard[];
@@ -25,6 +25,7 @@ export default function Deck3dStage(props: Props) {
   });
 
   useLayoutEffect(() => {
+    if (!navigator.gpu && !window.WebGL2RenderingContext) return;
     const surface = host.current!;
     const deck = surface.parentElement!;
     const main = deck.closest("main");
@@ -52,7 +53,13 @@ export default function Deck3dStage(props: Props) {
       stack.current = null;
       onReady(false);
       attempt = new AbortController();
+      warmDeckBlobs(cards);
       const { signal } = attempt;
+      const transition = (
+        document as Document & { activeViewTransition?: ViewTransition | null }
+      ).activeViewTransition;
+      if (transition?.finished) await transition.finished.catch(() => undefined);
+      if (signal.aborted) return;
       const canvas = document.createElement("canvas");
       canvas.className = "card-gpu";
       surface.replaceChildren(canvas);

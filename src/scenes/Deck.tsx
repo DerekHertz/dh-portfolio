@@ -1,7 +1,6 @@
 import {
   Suspense,
   type MouseEvent,
-  lazy,
   useEffect,
   useLayoutEffect,
   useState,
@@ -22,12 +21,12 @@ import { CardBackFrame, CardFront } from "./CardFront";
 import { SpecSheet } from "./routeModules";
 import type { Selection } from "./deck3dEngine";
 import { useFidelityTier } from "./useFidelityTier";
-import { afterFirstPaint } from "./sceneAssets";
+import { afterFirstPaint, hasFirstPaintSettled } from "./sceneAssets";
+import { getDeck3dStage } from "./deckStageLoader";
 // Also styles the always-visible paging button.
 import "./spec-sheet.css";
 import "./deck.css";
 
-const Deck3dStage = lazy(() => import("./Deck3dStage"));
 const independentCards = projectDeck.filter((card) => card.kind === "product");
 const courseworkCards = projectDeck.filter(
   (card) => card.kind === "coursework",
@@ -137,8 +136,12 @@ export function Deck() {
   const touch = useRef<number | null>(null);
   const project = cards[selected];
   const { reducedMotion, shaderDpr, pageHidden } = useFidelityTier();
-  const [painted, setPainted] = useState(false);
-  useEffect(() => afterFirstPaint(() => setPainted(true)), []);
+  const [painted, setPainted] = useState(hasFirstPaintSettled);
+  useEffect(
+    () => (painted ? undefined : afterFirstPaint(() => setPainted(true))),
+    [painted],
+  );
+  const [Deck3dStage] = useState(() => getDeck3dStage());
   const [ready, setReady] = useState(false);
   const animate = ready && !reducedMotion;
   const deck = useTilt(!reducedMotion && !sheet && !pageHidden && !ready);
@@ -395,6 +398,7 @@ export function Deck() {
               <div
                 key={card.id}
                 hidden={!visible}
+                data-slot={slot}
                 data-offset={offset}
                 data-back={back}
                 data-project={card.id}

@@ -105,7 +105,17 @@ function drawCatEarDH(
   ctx.restore();
 }
 
+const fronts = new Map<string, HTMLCanvasElement>();
+const backs = new Map<string, HTMLCanvasElement>();
+const bitmapOptions = { premultiplyAlpha: "none" } as const;
+
+export function hasGreedFrames(card: ProjectCard) {
+  return fronts.has(card.id) && backs.has(card.id);
+}
+
 export async function createGreedFrontBitmap(card: ProjectCard) {
+  const cached = fronts.get(card.id);
+  if (cached) return createImageBitmap(cached, bitmapOptions);
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
@@ -372,10 +382,13 @@ export async function createGreedFrontBitmap(card: ProjectCard) {
     "rgba(255, 250, 240, 0.92)",
   );
 
-  return await createImageBitmap(canvas, { premultiplyAlpha: "none" });
+  fronts.set(card.id, canvas);
+  return createImageBitmap(canvas, bitmapOptions);
 }
 
 export async function createGreedBackBitmap(card: ProjectCard) {
+  const cached = backs.get(card.id);
+  if (cached) return createImageBitmap(cached, bitmapOptions);
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
@@ -548,5 +561,6 @@ export async function createGreedBackBitmap(card: ProjectCard) {
   ctx.fillText(`NO. ${card.slotNo}`, 0, 46);
   ctx.restore();
 
-  return await createImageBitmap(canvas, { premultiplyAlpha: "none" });
+  backs.set(card.id, canvas);
+  return createImageBitmap(canvas, bitmapOptions);
 }

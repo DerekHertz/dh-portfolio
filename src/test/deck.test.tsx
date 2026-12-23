@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
+import { useEffect } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -12,9 +14,290 @@ import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
 import { DeskTitle } from "../scenes/Desk";
 import { Deck } from "../scenes/Deck";
+import Deck3dStage from "../scenes/Deck3dStage";
+import { warmDeckBlobs } from "../scenes/deck3dEngine";
+import {
+  createGreedBackBitmap,
+  createGreedFrontBitmap,
+} from "../scenes/greedFrame";
 import { projectDeck } from "../content";
 
 afterEach(cleanup);
+
+it("prints the collector serial, rank stamp and cat crest on the fallback front", () => {
+  const { container } = render(<Deck />);
+  const front = container.querySelector('.card-front[aria-pressed="true"]')!;
+  const card = projectDeck[0];
+  expect(front.querySelector(".card-number small")).toHaveTextContent("No.");
+  const stamp = front.querySelector(".card-effect-head .card-stamp");
+  expect(stamp).toHaveTextContent(`${card.rank} · DH-2001`);
+  expect(stamp).toHaveStyle({ color: card.rankColors[0] });
+  expect(front.querySelector(".card-tags svg.card-crest")).toHaveTextContent(
+    "DH",
+  );
+  expect(container.querySelector(".card-back > svg")).toBeNull();
+  expect(readFileSync("src/scenes/deck.css", "utf8")).toMatch(
+    /\.card-number small\s*\{[^}]*text-transform:\s*none/,
+  );
+});
+
+it("warms all textures in parallel and retries only failed downloads", async () => {
+  const cards = projectDeck.slice(0, 3);
+  const urls = cards.flatMap(({ id }) =>
+    ["", "-distant", "-zones"].map((suffix) => `/art/deck/${id}${suffix}.webp`),
+  );
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => (release = resolve));
+  const fetch = vi.fn(async (url: string) => {
+    await pending;
+    if (url === urls[0]) throw new TypeError("offline");
+    if (url === urls[1]) return { ok: false, status: 503 };
+    return { ok: true, blob: async () => new Blob(["image"]) };
+  });
+  vi.stubGlobal("fetch", fetch);
+  try {
+    warmDeckBlobs(cards);
+    warmDeckBlobs(cards);
+    expect(fetch.mock.calls.map(([url]) => url).sort()).toEqual(
+      [...urls].sort(),
+    );
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fetch.mockClear();
+    warmDeckBlobs(cards);
+    expect(fetch.mock.calls.map(([url]) => url).sort()).toEqual(
+      urls.slice(0, 2).sort(),
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("reuses drawn front and back canvases while creating fresh bitmaps", async () => {
+  const draw = vi.fn();
+  const context = new Proxy(
+    {
+      createLinearGradient: () => ({ addColorStop: draw }),
+      measureText: () => ({ width: 20 }),
+    },
+    { get: (target, key) => Reflect.get(target, key) ?? draw },
+  );
+  const getContext = vi
+    .spyOn(HTMLCanvasElement.prototype, "getContext")
+    .mockReturnValue(context as unknown as CanvasRenderingContext2D);
+  const bitmap = vi.fn(async (canvas: HTMLCanvasElement) => ({ canvas }));
+  vi.stubGlobal("createImageBitmap", bitmap);
+  try {
+    const card = projectDeck[0];
+    await createGreedFrontBitmap(card);
+    await createGreedBackBitmap(card);
+    const [[front], [back]] = bitmap.mock.calls;
+    expect(front).not.toBe(back);
+    for (const canvas of [front, back])
+      expect(canvas).toMatchObject({ width: 600, height: 925 });
+    expect(draw).toHaveBeenCalled();
+    draw.mockClear();
+    await createGreedFrontBitmap(card);
+    await createGreedBackBitmap(card);
+    expect(draw).not.toHaveBeenCalled();
+    expect(bitmap).toHaveBeenCalledTimes(4);
+    expect(bitmap.mock.calls[2][0]).toBe(front);
+    expect(bitmap.mock.calls[3][0]).toBe(back);
+  } finally {
+    getContext.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("keeps camera and floppy transitions without morphing the project fan", () => {
+  const css = readFileSync("src/scenes/scene-stage.css", "utf8");
+  expect(css).toMatch(/view-transition-name:\s*camera\b/);
+  expect(css).toMatch(/view-transition-name:\s*floppy\b/);
+  expect(css).not.toMatch(/view-transition-name:\s*cards\b/);
+});
+
+it("skips texture downloads when neither 3D backend is available", () => {
+  const fetch = vi.fn().mockRejectedValue(new TypeError("offline"));
+  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("navigator", {});
+  vi.stubGlobal("WebGL2RenderingContext", undefined);
+  try {
+    render(
+      <Deck3dStage
+        cards={projectDeck}
+        selection={{ selected: 0, flipped: false, inspecting: false }}
+        dpr={1}
+        onReady={vi.fn()}
+        onChange={vi.fn()}
+      />,
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it.each(["mounted", "unmounted"])(
+  "waits for the route transition before starting the %s GPU stage",
+  async (state) => {
+    let finish!: () => void;
+    const finished = new Promise<void>((resolve) => (finish = resolve));
+    Object.defineProperty(document, "activeViewTransition", {
+      configurable: true,
+      value: { finished },
+    });
+    const requestAdapter = vi.fn(() => new Promise(() => {}));
+    const fetch = vi.fn().mockRejectedValue(new TypeError("offline"));
+    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("navigator", { gpu: { requestAdapter } });
+    try {
+      const { container, unmount } = render(
+        <Deck3dStage
+          cards={projectDeck}
+          selection={{ selected: 0, flipped: false, inspecting: false }}
+          dpr={1}
+          onReady={vi.fn()}
+          onChange={vi.fn()}
+        />,
+      );
+      const stage = container.querySelector(".deck-stage")!;
+      expect(fetch).toHaveBeenCalledWith(
+        "/art/deck/" + projectDeck.at(-1)!.id + "-zones.webp",
+      );
+      expect(stage.querySelector("canvas")).toBeNull();
+      expect(requestAdapter).not.toHaveBeenCalled();
+      if (state === "unmounted") unmount();
+      await act(async () => finish());
+      expect(stage.querySelectorAll("canvas")).toHaveLength(
+        state === "mounted" ? 1 : 0,
+      );
+      expect(requestAdapter).toHaveBeenCalledTimes(state === "mounted" ? 1 : 0);
+    } finally {
+      Reflect.deleteProperty(document, "activeViewTransition");
+      vi.unstubAllGlobals();
+    }
+  },
+);
+
+it("frames visible plates in stack order across collection wraps", () => {
+  const { container } = render(<Deck />);
+  function checkSlots(slots: number[]) {
+    const cards = [
+      ...container.querySelectorAll(".trading-card:not([hidden])"),
+    ];
+    expect(cards.map((card) => card.getAttribute("data-slot"))).toEqual(
+      slots.map(String),
+    );
+    for (const card of cards)
+      expect(card.querySelector(".card-front > .card-frame")).toHaveAttribute(
+        "aria-hidden",
+        "true",
+      );
+  }
+  checkSlots([0, 1, 2]);
+  fireEvent.click(screen.getByLabelText("Next project"));
+  checkSlots([2, 0, 1]);
+  fireEvent.click(screen.getByRole("tab", { name: "OMSCS Coursework" }));
+  checkSlots([0, 1, 2, 5, 6]);
+  fireEvent.click(screen.getByLabelText("Previous project"));
+  checkSlots([1, 2, 5, 6, 0]);
+});
+
+function mockReadyStage() {
+  const counts = { mounts: 0, unmounts: 0 };
+  vi.doMock("../scenes/Deck3dStage", () => ({
+    default: function Stage({
+      onReady,
+    }: {
+      onReady: (ready: boolean) => void;
+    }) {
+      useEffect(() => {
+        counts.mounts++;
+        onReady(true);
+        return () => {
+          counts.unmounts++;
+        };
+      }, [onReady]);
+      return null;
+    },
+  }));
+  return counts;
+}
+
+it("mounts the cold 3D stage only once when it reports ready", async () => {
+  vi.resetModules();
+  const counts = mockReadyStage();
+  try {
+    const { Deck } = await import("../scenes/Deck");
+    const { container } = render(<Deck />);
+    await waitFor(() =>
+      expect(container.querySelector(".deck")).toHaveAttribute(
+        "data-gpu",
+        "ready",
+      ),
+    );
+    expect(counts).toEqual({ mounts: 1, unmounts: 0 });
+  } finally {
+    vi.doUnmock("../scenes/Deck3dStage");
+    vi.resetModules();
+  }
+});
+
+it("retries the 3D stage on a fresh visit after playing offline", async () => {
+  vi.resetModules();
+  const offline = vi.fn(() => {
+    throw new Error("offline");
+  });
+  vi.doMock("../scenes/Deck3dStage", offline);
+  try {
+    const { Deck } = await import("../scenes/Deck");
+    const first = render(<Deck />);
+    await waitFor(() => expect(offline).toHaveBeenCalled());
+    fireEvent.click(screen.getByLabelText("Next project"));
+    expect(screen.getByRole("heading", { name: "After Class" })).toBeVisible();
+    expect(first.container.querySelector(".deck")).toHaveAttribute(
+      "data-gpu",
+      "fallback",
+    );
+    first.unmount();
+
+    const counts = mockReadyStage();
+    const { container } = render(<Deck />);
+    await waitFor(() =>
+      expect(container.querySelector(".deck")).toHaveAttribute(
+        "data-gpu",
+        "ready",
+      ),
+    );
+    expect(counts).toEqual({ mounts: 1, unmounts: 0 });
+  } finally {
+    vi.doUnmock("../scenes/Deck3dStage");
+    vi.resetModules();
+  }
+});
+
+it("keeps CSS cards playable when the 3D chunk fails to load", async () => {
+  vi.resetModules();
+  const offline = vi.fn(() => {
+    throw new Error("offline");
+  });
+  vi.doMock("../scenes/Deck3dStage", offline);
+  try {
+    const { Deck } = await import("../scenes/Deck");
+    const { container } = render(<Deck />);
+    await waitFor(() => expect(offline).toHaveBeenCalled());
+    fireEvent.click(screen.getByLabelText("Next project"));
+    fireEvent.click(screen.getByRole("button", { name: "Flip card" }));
+    expect(container.querySelector(".deck")).toHaveAttribute(
+      "data-gpu",
+      "fallback",
+    );
+    expect(screen.getByLabelText("After Class details")).toBeVisible();
+  } finally {
+    vi.doUnmock("../scenes/Deck3dStage");
+    vi.resetModules();
+  }
+});
 
 it("switches collections with roving focus and resets the visible card and back", async () => {
   const user = userEvent.setup();

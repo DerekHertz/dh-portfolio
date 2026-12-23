@@ -1168,6 +1168,299 @@ async function openDeck(
   return page;
 }
 
+const packViewports = [
+  { width: 390, height: 844 },
+  { width: 1440, height: 900 },
+];
+
+function readPack(deck) {
+  const cards = [...deck.querySelectorAll(".trading-card:not([hidden])")];
+  const front = deck.querySelector('[data-slot="0"] .card-front');
+  const ring = getComputedStyle(front.querySelector(".card-rim"), "::before");
+  const visible = (selector) =>
+    front.querySelector(selector)?.checkVisibility({ opacityProperty: true });
+  return {
+    painted: deck.dataset.painted,
+    finish: {
+      shadow: getComputedStyle(front).boxShadow,
+      serial: getComputedStyle(front.querySelector(".card-number small"))
+        .textTransform,
+      stamp: visible(".card-stamp"),
+      crest: visible(".card-crest"),
+      ring: ring.borderColor,
+      bold: parseFloat(ring.borderWidth) >= Math.floor(front.offsetWidth * 0.01),
+      ground: getComputedStyle(deck, "::after").opacity,
+    },
+    cards: cards.map((card) => {
+      const rim = card.querySelector(".card-rim");
+      const frame = card.querySelector(".card-frame");
+      const style = getComputedStyle(rim);
+      const matrix = new DOMMatrix(getComputedStyle(card).transform);
+      return {
+        rect: card.getBoundingClientRect().toJSON(),
+        angle: (Math.atan2(matrix.b, matrix.a) * 180) / Math.PI,
+        framed:
+          frame?.checkVisibility({ opacityProperty: true }) &&
+          getComputedStyle(frame).borderStyle === "solid" &&
+          getComputedStyle(frame).outlineStyle === "solid",
+        silver:
+          deck.dataset.painted === "false"
+            ? style.boxShadow.includes("rgb(200, 208, 224)") &&
+              style.backgroundImage === "none"
+            : style.backgroundImage.includes("rgb(188, 200, 220)") &&
+              style.backgroundImage.includes("rgb(184, 220, 232)"),
+        slab: getComputedStyle(rim, "::after").display,
+      };
+    }),
+  };
+}
+
+function envelope(rects) {
+  const left = Math.min(...rects.map((r) => r.left));
+  const right = Math.max(...rects.map((r) => r.right));
+  assert.ok(right - left <= 1.2 * rects[0].width);
+  return {
+    left,
+    right,
+    top: Math.min(...rects.map((r) => r.top)),
+    bottom: Math.max(...rects.map((r) => r.bottom)),
+  };
+}
+
+function checkPack(pack, count) {
+  assert.equal(pack.cards.length, count);
+  assert.deepEqual(pack.finish, {
+    shadow: "none",
+    serial: "none",
+    stamp: true,
+    crest: true,
+    ring: "rgb(22, 18, 36)",
+    bold: true,
+    ground: "1",
+  });
+  for (const card of pack.cards) {
+    assert.ok(Math.abs(card.angle) <= 6);
+    assert.ok(card.framed && card.silver, JSON.stringify(card));
+    assert.equal(card.slab, "none");
+  }
+  return envelope(pack.cards.map(({ rect }) => rect));
+}
+
+for (const viewport of packViewports) {
+  for (const renderer of ["fallback", "reduced"]) {
+    test(`tight Projects pack at ${viewport.width}px (${renderer})`, async (t) => {
+      const page = await openDeck(t, renderer, viewport);
+      const deck = page.locator('.deck[data-painted="true"]');
+      checkPack(await deck.evaluate(readPack), 3);
+      await selectCollection(page, 3);
+      assert.equal(await page.locator(".trading-card").count(), 7);
+      checkPack(await deck.evaluate(readPack), 5);
+      assert.equal(await deck.getAttribute("data-gpu"), renderer);
+    });
+  }
+}
+
+// Record the first front planes sent to WebGPU, before idle sway or a pointer
+// can change the pose. The transparent HTML buttons do not move with the GPU.
+function recordFronts() {
+  const write = GPUQueue.prototype.writeBuffer;
+  window.fronts = [];
+  GPUQueue.prototype.writeBuffer = function (buffer, offset, data, ...args) {
+    if (data instanceof Float32Array && data.length === 64)
+      window.fronts[data[36]] ??= { mvp: data.slice(0, 16), depth: data[40] };
+    return write.call(this, buffer, offset, data, ...args);
+  };
+}
+
+function projectedFronts(canvas) {
+  const box = canvas.getBoundingClientRect();
+  return window.fronts.map(({ mvp, depth }) => {
+    const matrix = new DOMMatrix(mvp);
+    const xs = [],
+      ys = [];
+    for (const x of [-1.07, 1.07])
+      for (const y of [-1.65, 1.65]) {
+        const p = matrix.transformPoint({ x, y, z: 0.014 * depth });
+        xs.push(box.left + (box.width * (1 + p.x / p.w)) / 2);
+        ys.push(box.top + (box.height * (1 - p.y / p.w)) / 2);
+      }
+    return new DOMRect(
+      Math.min(...xs),
+      Math.min(...ys),
+      Math.max(...xs) - Math.min(...xs),
+      Math.max(...ys) - Math.min(...ys),
+    ).toJSON();
+  });
+}
+
+test("Projects flight clears the intro without blocking controls", async (t) => {
+  const page = await openDeck(t, "webgpu");
+  const layers = await page.evaluate(() => {
+    const z = (selector) =>
+      getComputedStyle(document.querySelector(selector)).zIndex;
+    return {
+      hero: z(".projects .hero"),
+      intro: z(".projects .hero .intro"),
+      deck: z(".projects .hero .deck"),
+      nav: z(".nav"),
+      foot: z(".foot"),
+    };
+  });
+  assert.deepEqual(layers, {
+    hero: "1",
+    intro: "1",
+    deck: "2",
+    nav: "2",
+    foot: "2",
+  });
+  for (const control of [
+    page.getByRole("tab", { name: "OMSCS Coursework" }),
+    page.locator(".intro").getByRole("link", { name: "Work Index" }),
+  ]) {
+    assert.ok(
+      await control.evaluate((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return el.contains(
+          document.elementFromPoint(x + width / 2, y + height / 2),
+        );
+      }),
+    );
+  }
+});
+
+function observeTransitions() {
+  const start = document.startViewTransition.bind(document);
+  window.groups = [];
+  document.startViewTransition = (...args) => {
+    const transition = start(...args);
+    transition.ready.then(() => {
+      window.groups.push(
+        document.getAnimations().map((a) => a.effect?.pseudoElement),
+      );
+    });
+    return transition;
+  };
+}
+
+function rootOverflow() {
+  const root = document.documentElement;
+  // Mobile Home stacks the collection below the intro and scrolls vertically.
+  const home = document.querySelector("main.home");
+  return [
+    root.scrollWidth - root.clientWidth,
+    root.scrollHeight - (home?.offsetHeight ?? root.clientHeight),
+  ];
+}
+
+for (const viewport of packViewports) {
+  for (const light of ["sun", "night"]) {
+    for (const entry of ["direct", "click", "cta"]) {
+      test(`Projects handoff ${entry} at ${viewport.width}px (${light})`, async (t) => {
+        const page = await browser.newPage({ viewport });
+        page.setDefaultTimeout(10000);
+        t.after(() => page.close());
+        const errors = [];
+        page.on("pageerror", (error) => errors.push(error.message));
+        page.on("console", (msg) => {
+          if (msg.type() === "error") errors.push(msg.text());
+        });
+        await page.route("https://api.open-meteo.com/**", (route) =>
+          route.fulfill({
+            json: {
+              current: {
+                temperature_2m: 65,
+                weather_code: 0,
+                cloud_cover: 0,
+                wind_speed_10m: 3,
+                is_day: Number(light === "sun"),
+                time: "2026-06-01T12:00",
+              },
+            },
+          }),
+        );
+        await page.addInitScript(recordFronts);
+        await page.addInitScript(observeTransitions);
+        // Observe the insertion itself. A warmed stage can finish before a
+        // Playwright round trip, particularly during a view transition.
+        await page.addInitScript(`{
+          const observer = new MutationObserver(() => {
+            const deck = document.querySelector(".deck");
+            if (!deck) return;
+            observer.disconnect();
+            window.initialPack = (${readPack})(deck);
+          });
+          observer.observe(document, { childList: true, subtree: true });
+        }`);
+        await page.goto(
+          server.resolvedUrls.local[0] +
+            (entry === "direct" ? "#projects" : "#home"),
+        );
+        if (entry !== "direct") {
+          await page.waitForFunction(() => {
+            const [paint] = performance.getEntriesByName("first-contentful-paint");
+            return paint && performance.now() >= paint.startTime + 560;
+          });
+          const projects =
+            entry === "cta"
+              ? page.getByRole("button", { name: "Open projects" })
+              : page.locator('nav a[href="#projects"]');
+          await Promise.all([
+            page.waitForResponse(/\/assets\/Deck3dStage-[\w-]+\.js$/),
+            projects.hover(),
+          ]);
+          // Click at the hovered point. Locator retries can scroll the animated
+          // CTA to the bottom of Home, opting into the scrolled deck layout.
+          assert.equal(await page.evaluate(() => scrollY), 0);
+          await page.mouse.down();
+          await page.mouse.up();
+        }
+        const canvas = page.locator(
+          `main[data-light="${light}"] .deck[data-gpu="ready"] canvas[data-backend="webgpu"]`,
+        );
+        await canvas.waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        const css = await page.evaluate(() => window.initialPack);
+        assert.equal(css.painted, String(entry !== "direct"));
+        const pack = checkPack(css, 3);
+        const { finish } = await page.locator(".deck").evaluate(readPack);
+        assert.deepEqual(finish, {
+          ...css.finish,
+          stamp: false,
+          crest: false,
+          ground: "0",
+        });
+        const gpu = await canvas.evaluate(projectedFronts);
+        assert.equal(gpu.length, 3);
+        const delta = (a, b) =>
+          Math.max(
+            ...["left", "right", "top", "bottom", "width", "height"]
+              .filter((k) => k in a)
+              .map((k) => Math.abs(a[k] - b[k])),
+          );
+        const topDelta = delta(css.cards[0].rect, gpu[0]);
+        const packDelta = delta(pack, envelope(gpu));
+        t.diagnostic(JSON.stringify({ topDelta, packDelta }));
+        assert.ok(topDelta <= 3 && packDelta <= 3);
+        await page.evaluate(() => document.activeViewTransition?.finished);
+        assert.deepEqual(await page.evaluate(rootOverflow), [0, 0]);
+        if (entry !== "direct") {
+          await page.locator('nav a[href="#home"]').click();
+          await page.locator(".home .project-fan").waitFor();
+          await page.evaluate(() => document.activeViewTransition?.finished);
+          assert.deepEqual(await page.evaluate(rootOverflow), [0, 0]);
+          const groups = await page.evaluate(() => window.groups);
+          assert.equal(groups.length, 2);
+          for (const names of groups) {
+            assert.ok(names.includes("::view-transition-group(foreground)"));
+            assert.ok(!names.includes("::view-transition-group(cards)"));
+          }
+        }
+        assert.deepEqual(errors, []);
+      });
+    }
+  }
+}
+
 // Read the first card's actual draw uniforms independently of the DOM transform.
 function recordSlab(renderer) {
   if (renderer === "webgpu") {

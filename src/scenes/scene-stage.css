@@ -59,9 +59,6 @@
   .scene-content :is(.desk-disk, .resume-disk) {
     view-transition-name: floppy;
   }
-  .scene-content :is(.project-fan, .deck) {
-    view-transition-name: cards;
-  }
   ::view-transition-group(*) {
     animation-duration: 500ms;
     animation-timing-function: cubic-bezier(0.22, 0.7, 0.18, 1);

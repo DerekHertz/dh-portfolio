@@ -1,6 +1,10 @@
 .projects {
   overflow: clip;
 }
+.projects .hero {
+  position: relative;
+  z-index: 1;
+}
 .projects .intro {
   container-type: inline-size;
   width: 100%;
@@ -115,6 +119,7 @@
   text-underline-offset: 0.25em;
 }
 .deck {
+  z-index: 2;
   container-type: inline-size;
   width: min(99%, max(390px, min(91svh, 110svh - 185px)));
   aspect-ratio: 1.1;
@@ -123,21 +128,49 @@
   touch-action: pan-y;
   --card-width: max(234px, 54cqw);
 }
+.deck::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: 0;
+  left: 50%;
+  top: calc(var(--card-width) * 1.53);
+  translate: -50% -50%;
+  width: calc(var(--card-width) * 1.28);
+  height: calc(var(--card-width) * 0.22);
+  background: radial-gradient(ellipse, #21062852, transparent 70%);
+}
+.deck[data-gpu="ready"]::after {
+  opacity: 0;
+}
+.deck:not([data-gpu="ready"])
+  .trading-card:is([data-slot="1"], [data-slot="2"])
+  .card-front {
+  filter: brightness(0.94);
+}
+.deck:not([data-gpu="ready"])
+  .trading-card:is(
+    [data-slot="3"],
+    [data-slot="4"],
+    [data-slot="5"],
+    [data-slot="6"]
+  )
+  .card-front {
+  filter: brightness(0.89);
+}
 .trading-card {
   --foil: #890d32;
-  --offset: 0;
   position: absolute;
   width: var(--card-width);
   aspect-ratio: 529 / 816;
   left: 50%;
   translate: -50% 0;
-  transform-origin: 50% 89%;
-  transform: rotate(calc(var(--offset) * var(--fan-angle, 10deg)))
-    translateX(calc(var(--offset) * 4%)) scale(var(--scale, 1));
-  border-radius: 5.6% / 3.63%;
+  transform-origin: 50% 50%;
+  transform: translate(var(--stack-x, 0%), var(--stack-y, 0%))
+    rotate(var(--stack-rz, 0deg)) scale(var(--stack-scale, 1));
+  border-radius: 6.78% / 4.39%;
   transition: transform 0.44s var(--spring);
   perspective: 300cqw;
-  z-index: 3;
   container-type: inline-size;
 }
 .trading-card[data-project="after-class"] {
@@ -152,25 +185,55 @@
 .trading-card[data-project^="gios-"] {
   --foil: #a14e17;
 }
-.trading-card[data-offset="-2"] {
-  --offset: -2;
+/* Resting poses projected from deck3dEngine around the top card. */
+.trading-card[data-slot="0"] {
+  z-index: 7;
+  --stack-x: 0%;
+  --stack-y: 0%;
+  --stack-rz: 0deg;
+  --stack-scale: 1;
 }
-.trading-card[data-offset="-1"] {
-  --offset: -1;
+.trading-card[data-slot="1"] {
+  z-index: 6;
+  --stack-x: 4.36%;
+  --stack-y: 1.34%;
+  --stack-rz: 2.41deg;
+  --stack-scale: 0.967;
 }
-.trading-card[data-offset="1"] {
-  --offset: 1;
+.trading-card[data-slot="2"] {
+  z-index: 5;
+  --stack-x: -4.73%;
+  --stack-y: 2.63%;
+  --stack-rz: -2.75deg;
+  --stack-scale: 0.936;
 }
-.trading-card[data-offset="2"] {
-  --offset: 2;
+.trading-card[data-slot="3"] {
+  z-index: 4;
+  --stack-x: 6.2%;
+  --stack-y: 3.45%;
+  --stack-rz: 3.72deg;
+  --stack-scale: 0.906;
 }
-.trading-card:is([data-offset="1"], [data-offset="-1"]) {
+.trading-card[data-slot="4"] {
+  z-index: 3;
+  --stack-x: -6.54%;
+  --stack-y: 4.24%;
+  --stack-rz: -4.18deg;
+  --stack-scale: 0.876;
+}
+.trading-card[data-slot="5"] {
   z-index: 2;
-  --scale: 0.945;
+  --stack-x: 7.71%;
+  --stack-y: 5%;
+  --stack-rz: 4.98deg;
+  --stack-scale: 0.848;
 }
-.trading-card:is([data-offset="2"], [data-offset="-2"]) {
+.trading-card[data-slot="6"] {
   z-index: 1;
-  --scale: 0.89;
+  --stack-x: -8.01%;
+  --stack-y: 5.74%;
+  --stack-rz: -5.21deg;
+  --stack-scale: 0.821;
 }
 .card-turn {
   height: 100%;
@@ -191,6 +254,8 @@
   backface-visibility: hidden;
   overflow: hidden;
   color: #161936;
+}
+.card-back {
   box-shadow:
     0 1cqw 1.8cqw #30032975,
     2cqw 4cqw 6cqw #21062842;
@@ -198,7 +263,15 @@
 
 .card-front {
   background:
-    var(--brush), linear-gradient(125deg, #eee7dc, #cdd2e0, #f3ece3, #c6cad8);
+    var(--brush),
+    linear-gradient(
+      135deg,
+      #ede7dc,
+      #d4d8e2 28%,
+      #f4efe6 55%,
+      #c6cad8 82%,
+      #e6dfd2
+    );
   text-align: left;
   user-select: none;
 }
@@ -302,7 +375,7 @@
   position: absolute;
   right: 0;
   bottom: 0;
-  z-index: 4;
+  z-index: 8;
   min-height: 44px;
   min-width: 44px;
   border: 1px solid #cce5ff;
@@ -323,22 +396,30 @@
   background:
     var(--brush),
     linear-gradient(
-      135deg,
-      #fff9,
-      #412e5a66 22%,
-      #fffc 35%,
-      transparent 55%,
-      #15183988 75%,
-      #fffc
+      108deg,
+      #e3a7dccc,
+      #8795b5cc 10%,
+      #98e8e4cc 18%,
+      #697b8cbb 26%,
+      #fff6fb 34%,
+      #e3a7dccc 38%,
+      #8492bacc 47%,
+      #98e8e4cc 56%,
+      #657683cc 65%,
+      #ffe2fa 74%,
+      #939bcdcc 84%,
+      #98e8e4cc 95%
     ),
     conic-gradient(
       from 130deg,
-      #9ef8ff,
-      #ff87cf,
-      #fff3a8,
-      #8c8eff,
-      #84ffd3,
-      #9ef8ff
+      #bcc8dc,
+      #98e8e4,
+      #d6c4e8,
+      #e6edf7,
+      #e3a7dc,
+      #9faec9,
+      #b8dce8,
+      #bcc8dc
     );
   box-shadow:
     inset 0 0 0 0.25cqw #fffb,
@@ -348,45 +429,36 @@
     linear-gradient(white 0 0);
   mask-composite: exclude;
 }
-.card-rim::after {
+.card-back .card-rim::after {
   content: "";
   position: absolute;
-  inset: clamp(2px, 0.8cqw, 4px);
-  border-radius: 4.8cqw;
-  background:
-    repeating-conic-gradient(
-        from 34deg,
-        #fffc 0 38deg,
-        #71fbff50 40deg 110deg,
-        #130b39a6 112deg 177deg,
-        #ff83c478 179deg 254deg,
-        #fffc9f80 255deg 310deg,
-        transparent 312deg
-      )
-      0 0/5cqw 6cqw,
-    repeating-linear-gradient(
-      125deg,
-      #91eaff70,
-      transparent 4cqw,
-      #fc80ff66 7cqw,
-      #fffa 8cqw
-    ),
-    var(--foil);
-  box-shadow:
-    inset 0 0 0 0.24cqw #15142bb3,
-    inset 0 0 0.6cqw #fff9;
-  padding: clamp(4.75px, 1.9cqw, 9.5px);
-  mask:
-    linear-gradient(white 0 0) content-box,
-    linear-gradient(white 0 0);
-  mask-composite: exclude;
+  inset: 1.8cqw;
+  border-radius: 5cqw;
+  background: var(--brush), linear-gradient(135deg, #47334f, #241936);
+  box-shadow: inset 0 0 0 0.35cqw #f3d89c;
 }
-
 .card-front .card-rim {
-  padding: 1.8cqw;
+  padding: 2.2cqw;
+}
+.card-front .card-rim::before {
+  content: "";
+  position: absolute;
+  inset: 1.15cqw;
+  border: 1.05cqw solid #161224;
+  border-radius: 5.63cqw;
 }
 .card-front .card-rim::after {
-  padding: 1cqw;
+  display: none;
+}
+.card-frame {
+  position: absolute;
+  inset: 2.16% 3.33%;
+  border-radius: 3.4cqw / 2.2cqw;
+  border: 0.42cqw solid #3a294f;
+  outline: 0.2cqw solid #826c988c;
+  outline-offset: -1.17cqw;
+  pointer-events: none;
+  z-index: 2;
 }
 .card-number,
 .card-lettering,
@@ -421,18 +493,24 @@
 .card-number {
   left: 7%;
   width: 15.33%;
+  font-size: 5.16cqw;
+}
+.card-number small {
+  color: #6c4f82;
+  font-size: 2.16cqw;
+  text-transform: none;
 }
 .card-rank {
   right: 7%;
   width: 18%;
-  font-size: 4cqw;
+  font-size: 4.66cqw;
   color: #fffaf0;
   outline-color: #fff9;
 }
 .card-lettering {
   left: 23.66%;
   width: 50%;
-  font: 900 3.9cqw/1.1 var(--font-body);
+  font: 900 4.16cqw/1.1 var(--font-body);
   text-transform: uppercase;
 }
 .card-lettering b {
@@ -440,7 +518,7 @@
   gap: 0.26em;
 }
 [data-kind="coursework"] .card-lettering {
-  font-size: 3.35cqw;
+  font-size: 3.66cqw;
 }
 [data-project="aos-vcpu-memory"] .card-lettering {
   font-size: 3cqw;
@@ -452,10 +530,12 @@
     linear-gradient(#58467613 1px, transparent 1px) 0 0/3cqw 3cqw,
     linear-gradient(90deg, #58467613 1px, transparent 1px) 0 0/3cqw 3cqw,
     linear-gradient(#fcf8ee, #efe6d4);
-  font: 600 3.25cqw/1.25 var(--font-body);
+  font: 600 3cqw/1.333 var(--font-body);
 }
-.card-effect small {
-  display: block;
+.card-effect-head {
+  display: flex;
+  justify-content: space-between;
+  color: #5c3f73;
   padding-bottom: 1cqw;
   border-bottom: 1px solid #2b193d44;
   margin-bottom: 1.1cqw;
@@ -465,8 +545,8 @@
   display: flex;
   gap: 1.5cqw;
   align-items: center;
-  inset: auto 3cqw 2.6cqw;
-  font: 650 2.1cqw/1.2 var(--font-mono);
+  inset: auto 3cqw 2.2cqw;
+  font: 700 1.75cqw/1.2 var(--font-mono);
 }
 .card-tags span {
   border: 1px solid #2e1a4055;
@@ -474,12 +554,12 @@
   border-radius: var(--pill);
   padding: 0.55cqw 1.4cqw;
 }
-.card-tags b {
+.card-crest {
   margin-left: auto;
-  background: #3a2154;
-  color: #fffaf0;
-  padding: 1.8cqw 0.8cqw 0.8cqw;
-  clip-path: polygon(0 0, 30% 22%, 70% 22%, 100% 0, 93% 80%, 50% 100%, 7% 80%);
+  margin-right: 1cqw;
+  width: 5cqw;
+  height: 5cqw;
+  font: 800 17px var(--font-body);
 }
 .card-face {
   position: absolute;
@@ -735,7 +815,6 @@
     width: min(94vw, max(380px, 43svh), 430px);
     min-height: 362px;
     margin: 4px 0 8px;
-    --fan-angle: 7deg;
   }
   .project-heading {
     --title-gap: 6px;
@@ -794,16 +873,6 @@
     flex: 1;
   }
 }
-@media (max-width: 365px) {
-  .deck {
-    --fan-angle: 3deg;
-  }
-}
-@media (min-width: 701px) and (max-width: 760px) {
-  .deck {
-    --fan-angle: 7deg;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   :is(.card-front, .card-back)::after {
     display: none;
@@ -824,15 +893,22 @@
   display: none;
 }
 .deck[data-painted="false"] .card-front {
-  background: #e4e4ea;
-  box-shadow: 0 1cqw 2cqw #30032975;
+  background: linear-gradient(
+    135deg,
+    #ede7dc,
+    #d4d8e2 28%,
+    #f4efe6 55%,
+    #c6cad8 82%,
+    #e6dfd2
+  );
 }
 .deck[data-painted="false"] .card-rim {
   mask: none;
   background: none;
   box-shadow:
-    inset 0 0 0 0.4cqw #9ef8ff,
-    inset 0 0 0 1.6cqw var(--foil);
+    inset 0 0 0 0.25cqw #f8fbff,
+    inset 0 0 0 1.15cqw #c8d0e0,
+    inset 0 0 0 2.2cqw #161224;
 }
 .deck[data-painted="false"] .card-effect {
   background: #f8f1e3;

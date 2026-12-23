@@ -8,7 +8,11 @@ import {
   SHADOW_GLSL_FS,
 } from "./deck3dShaders";
 import { CardFoley } from "./cardFoley";
-import { createGreedFrontBitmap, createGreedBackBitmap } from "./greedFrame";
+import {
+  createGreedFrontBitmap,
+  createGreedBackBitmap,
+  hasGreedFrames,
+} from "./greedFrame";
 
 const CARD_W = 2.14;
 const CARD_H = 3.3; // exact 529:816 aspect ratio
@@ -300,10 +304,40 @@ function buildShadowQuad() {
   return { vertices, indices };
 }
 
-async function loadBitmap(url: string, signal: AbortSignal) {
-  const res = await fetch(url, { signal });
+// Downloads can outlive a stage. Only decoded bitmaps belong to its device.
+const blobCache = new Map<string, Promise<Blob>>();
+
+async function download(url: string) {
+  const res = await fetch(url);
   if (!res.ok) throw new Error(`Failed to load ${url} (${res.status})`);
-  const blob = await res.blob();
+  return res.blob();
+}
+
+function fetchBlob(url: string) {
+  const cached = blobCache.get(url);
+  if (cached) return cached;
+  const pending = download(url).catch((error) => {
+    blobCache.delete(url);
+    throw error;
+  });
+  blobCache.set(url, pending);
+  return pending;
+}
+
+function textureUrls(card: ProjectCard) {
+  const base = "/art/deck/" + card.id;
+  return [base + ".webp", base + "-distant.webp", base + "-zones.webp"];
+}
+
+export function warmDeckBlobs(cards: readonly ProjectCard[]) {
+  for (const card of cards)
+    for (const url of textureUrls(card))
+      void fetchBlob(url).catch(() => undefined);
+}
+
+async function loadBitmap(url: string, signal: AbortSignal) {
+  const blob = await fetchBlob(url);
+  signal.throwIfAborted();
   return await createImageBitmap(blob, {
     colorSpaceConversion: "none",
     premultiplyAlpha: "none",
@@ -766,6 +800,7 @@ export async function createStack(
   change: (selection: Selection) => void,
   ready: () => void,
 ) {
+  warmDeckBlobs(cards);
   const gl = device
     ? null
     : canvas.getContext("webgl2", {
@@ -797,15 +832,15 @@ export async function createStack(
     signal.throwIfAborted();
     const layers: Layers[] = [];
     for (const card of cards) {
-      if (layers.length) {
+      if (!hasGreedFrames(card)) {
         await new Promise((resolve) => setTimeout(resolve, 0));
         signal.throwIfAborted();
       }
-      const url = "/art/deck/" + card.id;
+      const [artUrl, distantUrl, zonesUrl] = textureUrls(card);
       const [art, distant, zones, frame, back] = await Promise.all([
-        track(loadBitmap(url + ".webp", signal)),
-        track(loadBitmap(url + "-distant.webp", signal)),
-        track(loadBitmap(url + "-zones.webp", signal)),
+        track(loadBitmap(artUrl, signal)),
+        track(loadBitmap(distantUrl, signal)),
+        track(loadBitmap(zonesUrl, signal)),
         track(createGreedFrontBitmap(card)),
         track(createGreedBackBitmap(card)),
       ]);

@@ -1,4 +1,5 @@
 import { preloadRoute } from "./routeModules";
+import { preloadDeck3dStage } from "./deckStageLoader";
 import type { Page } from "../routes";
 
 const assets: Record<Page, string[]> = {
@@ -92,7 +93,13 @@ export function promoteRoute(page: Page, night: boolean) {
 export function routeIntent(page: Page) {
   function warm() {
     cancelIdle();
-    void preloadRoute(page);
+    void preloadRoute(page).then(() => {
+      if (
+        page === "projects" &&
+        !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+      )
+        void preloadDeck3dStage();
+    });
     candidate = candidateAssets(page);
     prune();
     candidate.forEach(
@@ -172,6 +179,13 @@ export function scheduleIdle(page: Page) {
   return cancelIdle;
 }
 
+// Allow one scene-plane entrance transition for the first desk to rasterize.
+const settleMs = 560;
+export function hasFirstPaintSettled() {
+  const paint = performance.getEntriesByName?.("first-contentful-paint")[0];
+  return !!paint && performance.now() >= paint.startTime + settleMs;
+}
+
 // Frame callbacks can run before the compositor presents the desk. Wait for
 // that first content frame before asking the GPU to allocate either canvas.
 export function afterFirstPaint(start: () => void) {
@@ -190,10 +204,7 @@ export function afterFirstPaint(start: () => void) {
         const paint = entries.getEntriesByName("first-contentful-paint")[0];
         if (!paint) return;
         observer?.disconnect();
-        // Give the compositor one desk transition (scene-plane, 560ms)
-        // to rasterize the plates and finish the entrance animation.
-        // A buffered entry on a later navigation needs no extra delay.
-        const remaining = paint.startTime + 560 - performance.now();
+        const remaining = paint.startTime + settleMs - performance.now();
         if (remaining > 0) timer = window.setTimeout(schedule, remaining);
         else schedule();
       })

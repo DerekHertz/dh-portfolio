@@ -1,7 +1,13 @@
 import { useLayoutEffect, useRef } from "react";
 import type { ProjectCard } from "../content";
 import { useSound } from "../system/sound";
-import { createStack, warmDeckBlobs, type Selection } from "./deck3dEngine";
+import {
+  acquireWebGpu,
+  createStack,
+  warmDeckBlobs,
+  type Selection,
+} from "./deck3dEngine";
+export { warmDeckStage } from "./deck3dEngine";
 
 type Props = {
   cards: readonly ProjectCard[];
@@ -18,9 +24,14 @@ export default function Deck3dStage(props: Props) {
   const host = useRef<HTMLSpanElement>(null);
   const latest = useRef({ ...props, enabled });
   const stack = useRef<Stack | null>(null);
+  const finishEnter = useRef<(() => void) | null>(null);
 
   useLayoutEffect(() => {
+    const prev = latest.current.selection;
     latest.current = { ...props, enabled };
+    // Keep the opaque canvas in place until React hides the HTML artwork.
+    if (!finishEnter.current) delete host.current!.dataset.entering;
+    if (prev !== props.selection) finishEnter.current?.();
     stack.current?.update(props.selection, enabled, props.dpr);
   });
 
@@ -53,40 +64,48 @@ export default function Deck3dStage(props: Props) {
       stack.current = null;
       onReady(false);
       attempt = new AbortController();
-      warmDeckBlobs(cards);
       const { signal } = attempt;
+      warmDeckBlobs(cards);
       const transition = (
         document as Document & { activeViewTransition?: ViewTransition | null }
       ).activeViewTransition;
-      if (transition?.finished) await transition.finished.catch(() => undefined);
+      if (transition?.finished)
+        await transition.finished.catch(() => undefined);
       if (signal.aborted) return;
       const canvas = document.createElement("canvas");
       canvas.className = "card-gpu";
       surface.replaceChildren(canvas);
       signal.addEventListener("abort", () => canvas.remove(), { once: true });
+      function reveal() {
+        if (signal.aborted) return;
+        if (latest.current.selection.flipped) return onReady(true);
+        surface.dataset.entering = "true";
+        const promote = () => {
+          if (finishEnter.current !== promote) return;
+          finishEnter.current = null;
+          deck.removeEventListener("pointerdown", promote, true);
+          if (signal.aborted) delete surface.dataset.entering;
+          else onReady(true);
+        };
+        finishEnter.current = promote;
+        signal.addEventListener("abort", promote, { once: true });
+        deck.addEventListener("pointerdown", promote, true);
+        const fades = surface
+          .getAnimations()
+          .map((animation) => animation.finished);
+        void Promise.allSettled(fades).then(promote);
+      }
+
       try {
-        let device: GPUDevice | null = null;
-        if (retries >= 0 && navigator.gpu) {
-          const adapter =
-            (await navigator.gpu.requestAdapter({
-              powerPreference: "low-power",
-            })) ?? (await navigator.gpu.requestAdapter());
-          if (signal.aborted) return;
-          if (adapter) {
-            device = await adapter.requestDevice();
-            if (signal.aborted) {
-              device.destroy();
-              return;
-            }
-            signal.addEventListener("abort", () => device?.destroy(), {
-              once: true,
-            });
-            void device.lost.then(() => {
-              if (!signal.aborted) void start(retries - 1);
-            });
-          }
-        }
-        if (!device) {
+        const shared =
+          retries >= 0 && navigator.gpu ? await acquireWebGpu() : null;
+        if (signal.aborted) return;
+        if (shared) {
+          if (shared.lost.aborted) return void start(retries - 1);
+          shared.lost.addEventListener("abort", () => void start(retries - 1), {
+            signal,
+          });
+        } else {
           if (!window.WebGL2RenderingContext) {
             attempt.abort();
             return;
@@ -101,16 +120,16 @@ export default function Deck3dStage(props: Props) {
             { signal },
           );
         }
-        canvas.dataset.backend = device ? "webgpu" : "webgl2";
+        canvas.dataset.backend = shared ? "webgpu" : "webgl2";
         const engine = await createStack(
           canvas,
           deck,
           cards,
-          device,
+          shared,
           signal,
           () => latest.current.selection,
           (next) => latest.current.onChange(next),
-          () => onReady(true),
+          reveal,
         );
         if (signal.aborted) return;
         stack.current = engine;

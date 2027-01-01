@@ -163,7 +163,7 @@ it("warms only the first art, distant plane and mask on Projects intent", () => 
 });
 
 it.each([
-  ["Independent Projects", 3, 3],
+  ["Independent Projects", 2, 2],
   ["OMSCS Coursework", 7, 5],
 ] as const)(
   "keeps only visible %s plates through wraparound",
@@ -178,8 +178,8 @@ it.each([
           ".card-front > img.card-plate",
         );
         expect(fronts).toHaveLength(visible);
-        expect(container.querySelectorAll(".tagline span")).toHaveLength(10);
-        expect(container.querySelectorAll(".front-hook span")).toHaveLength(10);
+        expect(container.querySelectorAll(".tagline span")).toHaveLength(9);
+        expect(container.querySelectorAll(".front-hook span")).toHaveLength(9);
         for (const front of fronts) {
           const active = front.closest('[data-offset="0"]');
           expect(front).toHaveAttribute(
@@ -222,12 +222,12 @@ it("mounts only the flipped capture immediately and restores spec sheet focus", 
   expect(captures()).toHaveLength(0);
   expect(container.querySelector(".card-back > svg")).toBeNull();
   expect(container.querySelector(".card-back > .card-rim")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "After Class" }));
+  fireEvent.click(screen.getByRole("button", { name: "Under Wraps" }));
   expect(captures()).toHaveLength(1);
-  expect(captures()[0]).toHaveAttribute("width", "1440");
-  expect(captures()[0]).toHaveAttribute("height", "900");
+  expect(captures()[0]).toHaveAttribute("width", "780");
+  expect(captures()[0]).toHaveAttribute("height", "616");
   const back = within(
-    screen.getByRole("region", { name: "After Class details" }),
+    screen.getByRole("region", { name: "Under Wraps details" }),
   );
   expect(back.getByRole("button", { name: "Flip back" })).toHaveFocus();
   const trigger = back.getByRole("button", { name: "Hardware Spec Sheet" });

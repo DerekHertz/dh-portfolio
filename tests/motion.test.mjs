@@ -172,7 +172,7 @@ for (const fromBack of [false, true]) {
       } else await paging.click();
       await page.getByRole("button", { name: "Next project" }).click();
       await page
-        .getByRole("heading", { name: "After Class", level: 1 })
+        .getByRole("heading", { name: "Under Wraps", level: 1 })
         .waitFor();
       release();
       const dialog = page.getByRole("dialog");
@@ -298,7 +298,7 @@ const navViewports = [
   [2858, 1800],
 ];
 
-test("Work Index exposes all ten projects and their evidence without JavaScript", async (t) => {
+test("Work Index exposes all nine projects and their evidence without JavaScript", async (t) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   t.after(() => context.close());
   const page = await context.newPage();
@@ -333,7 +333,7 @@ test("Work Index exposes all ten projects and their evidence without JavaScript"
         ),
       })),
     );
-    assert.equal(articles.length, 10);
+    assert.equal(articles.length, 9);
     for (const [i, card] of projectDeck.entries()) {
       const { id, title, text, links } = articles[i];
       assert.equal(id, card.id);
@@ -574,19 +574,56 @@ test("course artwork matches the acrylic slab and has transparent corners", asyn
 });
 
 function projectLabel(index) {
-  if (index < 3) return `Independent 0${index + 1} / 03`;
-  const course = index < 6 ? "CS 6200 · GIOS" : "CS 6210 · AOS";
-  return `${course} 0${index - 2} / 07`;
+  if (index < 2) return `Independent 0${index + 1} / 02`;
+  const course = index < 5 ? "CS 6200 · GIOS" : "CS 6210 · AOS";
+  return `${course} 0${index - 1} / 07`;
 }
 
+test("phone project actions stay on one line and clear the footer", async (t) => {
+  const page = await opticalPage(t);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(server.resolvedUrls.local[0] + "#projects");
+  const flip = page.locator(".intro .jelly");
+  await flip.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  for (const label of ["Flip card", "Show front"]) {
+    if (label === "Show front") await flip.click();
+    const actions = page.locator(".intro .jelly, .paging button");
+    const row = await actions.evaluateAll((buttons) => {
+      const footer = document.querySelector("footer").getBoundingClientRect();
+      return buttons.map((button) => {
+        const { top, bottom } = button.getBoundingClientRect();
+        const text = [...button.childNodes].find(
+          (node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim(),
+        );
+        const range = document.createRange();
+        if (text) range.selectNodeContents(text);
+        return {
+          top,
+          gap: footer.top - bottom,
+          lines: range.getClientRects().length,
+          fits: button.scrollWidth <= button.clientWidth,
+        };
+      });
+    });
+    assert.deepEqual(
+      row.map((b) => b.lines),
+      [1, 0, 0, 1],
+      label,
+    );
+    assert.ok(row.every((b) => b.top === row[0].top && b.fits), label);
+    assert.ok(row.every((b) => b.gap >= 12), JSON.stringify(row));
+  }
+});
+
 async function selectCollection(page, index) {
-  if (index !== 0 && index !== 3) return;
+  if (index !== 0 && index !== 2) return;
   const name = index === 0 ? "Independent Projects" : "OMSCS Coursework";
   await page.getByRole("tab", { name }).click();
 }
 
 for (const motion of ["reduce", "no-preference"]) {
-  test(`fixed-pointer project paging cycles all ten cards (${motion})`, async (t) => {
+  test(`fixed-pointer project paging cycles all nine cards (${motion})`, async (t) => {
     const page = await opticalPage(t, motion);
     await page.goto(server.resolvedUrls.local[0] + "#projects");
     const next = page.getByRole("button", { name: "Next project" });
@@ -625,8 +662,8 @@ for (const motion of ["reduce", "no-preference"]) {
           ),
         );
         for (const [start, count] of [
-          [0, 3],
-          [3, 7],
+          [0, 2],
+          [2, 7],
         ]) {
           await selectCollection(page, start);
           for (let i = 0; i <= count; i++) {
@@ -758,14 +795,14 @@ test("Night About scrolls vertically without drifting sideways over Work", async
   }
 });
 
-test("all ten backs keep actions reachable and only products offer proof", async (t) => {
+test("all nine backs keep actions reachable and only products offer proof", async (t) => {
   const page = await opticalPage(t);
   await page.goto(server.resolvedUrls.local[0] + "#projects");
   await page.locator("main h1").waitFor();
   await page.evaluate(() => document.fonts.ready);
   for (const viewport of deskViewports) {
     await page.setViewportSize(viewport);
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 9; i++) {
       await selectCollection(page, i);
       assert.equal(
         (await page.locator(".intro .label").textContent())
@@ -781,7 +818,7 @@ test("all ten backs keep actions reachable and only products offer proof", async
       await dialog.waitFor();
       assert.deepEqual(
         await dialog.getByRole("tab").allTextContents(),
-        i < 3 ? ["90-Second Spec", "Inspect Proof"] : ["90-Second Spec"],
+        i < 2 ? ["90-Second Spec", "Inspect Proof"] : ["90-Second Spec"],
       );
       const panel = dialog.getByRole("tabpanel", { name: "90-Second Spec" });
       assert.deepEqual(await panel.locator("h3").allTextContents(), [
@@ -803,7 +840,7 @@ test("all ten backs keep actions reachable and only products offer proof", async
       );
       const summary = await panel.innerText();
       assert.ok(summary.trim().split(/\s+/).length < 150, summary);
-      if (i < 3) {
+      if (i < 2) {
         await dialog.getByRole("tab", { name: "Inspect Proof" }).click();
         assert.equal(await dialog.locator("section").count(), 3);
       } else {
@@ -927,7 +964,7 @@ async function checkBack(card, index) {
       }
     }
     return errors;
-  }, index < 3);
+  }, index < 2);
   assert.deepEqual(
     issues,
     [],
@@ -1059,12 +1096,12 @@ test("active foil renders on low-power WebGPU, follows tilt and recovers after d
   await checkBack(page.locator("[data-back=true] .card-back"), 0);
   await page.getByRole("button", { name: "Next project" }).click();
   await page
-    .locator('canvas[data-card="after-class"][data-side="front"]')
+    .locator('canvas[data-card="UnderWraps"][data-side="front"]')
     .waitFor();
   await page.evaluate(() => window.foilDevice.destroy());
   await page
     .locator(
-      '.deck[data-gpu="ready"] canvas[data-backend="webgl2"][data-card="after-class"]',
+      '.deck[data-gpu="ready"] canvas[data-backend="webgl2"][data-card="UnderWraps"]',
     )
     .waitFor();
 });
@@ -1092,7 +1129,7 @@ test("swipes, inspect orbit and sound follow the active stack and pause for the 
   const front = page.locator('.card-front[aria-pressed="true"]');
   const { x, y, width, height } = await front.boundingBox();
   const center = () => page.mouse.move(x + width / 2, y + height / 2);
-  for (const id of ["after-class", "UnderWraps"]) {
+  for (const id of ["UnderWraps", "RewindRumble"]) {
     await center();
     await page.mouse.down();
     await page.mouse.move(x + width * 0.14, y + height * 0.4, { steps: 4 });
@@ -1251,8 +1288,8 @@ for (const viewport of packViewports) {
     test(`tight Projects pack at ${viewport.width}px (${renderer})`, async (t) => {
       const page = await openDeck(t, renderer, viewport);
       const deck = page.locator('.deck[data-painted="true"]');
-      checkPack(await deck.evaluate(readPack), 3);
-      await selectCollection(page, 3);
+      checkPack(await deck.evaluate(readPack), 2);
+      await selectCollection(page, 2);
       assert.equal(await page.locator(".trading-card").count(), 7);
       checkPack(await deck.evaluate(readPack), 5);
       assert.equal(await deck.getAttribute("data-gpu"), renderer);
@@ -1383,11 +1420,30 @@ for (const viewport of packViewports) {
         // Observe the insertion itself. A warmed stage can finish before a
         // Playwright round trip, particularly during a view transition.
         await page.addInitScript(`{
+          window.navLongTasks = [];
+          new PerformanceObserver((list) => {
+            for (const entry of list.getEntries()) {
+              if (window.navStart && entry.startTime >= window.navStart)
+                window.navLongTasks.push(entry.duration);
+            }
+          }).observe({ type: "longtask" });
           const observer = new MutationObserver(() => {
             const deck = document.querySelector(".deck");
             if (!deck) return;
             observer.disconnect();
             window.initialPack = (${readPack})(deck);
+            const front = deck.querySelector('[data-slot="0"] .card-front');
+            function sample() {
+              const stage = deck.querySelector(".deck-stage");
+              const opacity = stage && Number(getComputedStyle(stage).opacity);
+              if (opacity > 0 && opacity < 1 &&
+                  stage.querySelector('canvas[data-card="RewindRumble"]') &&
+                  front.checkVisibility({ opacityProperty: true })) {
+                window.sawOverlap = true;
+              }
+              if (deck.dataset.gpu !== "ready") requestAnimationFrame(sample);
+            }
+            requestAnimationFrame(sample);
           });
           observer.observe(document, { childList: true, subtree: true });
         }`);
@@ -1411,6 +1467,10 @@ for (const viewport of packViewports) {
           // Click at the hovered point. Locator retries can scroll the animated
           // CTA to the bottom of Home, opting into the scrolled deck layout.
           assert.equal(await page.evaluate(() => scrollY), 0);
+          await page.evaluate(() => {
+            window.navStart = performance.now();
+            window.navLongTasks = [];
+          });
           await page.mouse.down();
           await page.mouse.up();
         }
@@ -1421,7 +1481,7 @@ for (const viewport of packViewports) {
         await page.evaluate(() => document.fonts.ready);
         const css = await page.evaluate(() => window.initialPack);
         assert.equal(css.painted, String(entry !== "direct"));
-        const pack = checkPack(css, 3);
+        const pack = checkPack(css, 2);
         const { finish } = await page.locator(".deck").evaluate(readPack);
         assert.deepEqual(finish, {
           ...css.finish,
@@ -1429,8 +1489,16 @@ for (const viewport of packViewports) {
           crest: false,
           ground: "0",
         });
+        assert.equal(await page.evaluate(() => window.sawOverlap), true);
+        if (entry !== "direct") {
+          const maxTask = await page.evaluate(() =>
+            Math.max(0, ...window.navLongTasks),
+          );
+          t.diagnostic("Longest Projects task (50ms or more): " + maxTask + "ms");
+          assert.ok(maxTask < 150, "Projects route long task " + maxTask + "ms");
+        }
         const gpu = await canvas.evaluate(projectedFronts);
-        assert.equal(gpu.length, 3);
+        assert.equal(gpu.length, 2);
         const delta = (a, b) =>
           Math.max(
             ...["left", "right", "top", "bottom", "width", "height"]
@@ -1609,7 +1677,7 @@ for (const renderer of ["webgpu", "webgl2"]) {
     const drag = await shadow();
     await page.mouse.up();
     await page
-      .locator('.deck canvas[data-card="after-class"]:not([data-moving])')
+      .locator('.deck canvas[data-card="UnderWraps"]:not([data-moving])')
       .waitFor();
     await page.mouse.move(cx, cy);
     await page.mouse.down();
@@ -1624,7 +1692,7 @@ for (const renderer of ["webgpu", "webgl2"]) {
     const page = await openDeck(t, renderer);
     await page.getByLabel("Next project").click();
     await page
-      .locator('canvas[data-card="after-class"]:not([data-moving])')
+      .locator('canvas[data-card="UnderWraps"]:not([data-moving])')
       .waitFor();
     await page.locator('.card-front[aria-pressed="true"]').tap();
     const back = page.locator('[data-back="true"] .card-back');
@@ -1699,7 +1767,7 @@ for (const renderer of ["webgpu", "webgl2", "fallback", "reduced"]) {
         .waitFor({ state: "detached" });
       return active.getAttribute("data-project");
     }
-    assert.equal(await swipe(-105), "after-class");
+    assert.equal(await swipe(-105), "UnderWraps");
     await page.getByLabel("Previous project").click();
     await page
       .locator('[data-project="RewindRumble"][data-offset="0"]')
@@ -1721,7 +1789,7 @@ for (const renderer of ["webgpu", "fallback"]) {
         await page.setViewportSize(viewport);
         for (const time of ["Day", "Night"]) {
           await setSky(page, time, "clear");
-          for (const index of [0, 3]) {
+          for (const index of [0, 2]) {
             await selectCollection(page, index);
             await page.mouse.move(0, 0);
             await page.locator('.card-front[aria-pressed="true"]').focus();
@@ -1857,11 +1925,11 @@ test("recessed fronts turn in place and focused flip-back clears every title", a
       await setSky(page, time, "clear");
       for (const reducedMotion of ["reduce", "no-preference"]) {
         await page.emulateMedia({ reducedMotion });
-        for (let index = 0; index < 10; index++) {
+        for (let index = 0; index < 9; index++) {
           await selectCollection(page, index);
           const fronts = page.locator(".card-front");
-          assert.equal(await fronts.count(), index < 3 ? 3 : 7);
-          const front = fronts.nth(index < 3 ? index : index - 3);
+          assert.equal(await fronts.count(), index < 2 ? 2 : 7);
+          const front = fronts.nth(index < 2 ? index : index - 2);
           assert.equal(await front.locator("img.card-plate").count(), 1);
           assert.equal(await front.getAttribute("aria-pressed"), "true");
           const fit = await front.evaluate(async (el, card) => {
@@ -1982,10 +2050,10 @@ test("the spine follows native scroll, scrubs and hides on a short tab", async (
   const page = await opticalPage(t);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(server.resolvedUrls.local[0] + "#projects");
-  // At phone width the After Class spec scrolls and its proof fits.
+  // At phone width the Under Wraps spec scrolls and its proof fits.
   await page.getByRole("button", { name: "Next project" }).click();
   await page.locator(".paging .spec-key").click();
-  await page.getByRole("dialog", { name: "After Class" }).waitFor();
+  await page.getByRole("dialog", { name: "Under Wraps" }).waitFor();
   await page.evaluate(() => document.fonts.ready);
   const thumb = page.locator(".spine-thumb");
   const panel = page.getByRole("dialog").getByRole("tabpanel");
@@ -2367,7 +2435,7 @@ for (const viewport of viewports) {
       if (route === "projects") {
         await page.getByRole("button", { name: "Next project" }).click();
         await page
-          .locator('.deck[data-gpu="ready"] canvas[data-card="after-class"]:not([data-moving])')
+          .locator('.deck[data-gpu="ready"] canvas[data-card="UnderWraps"]:not([data-moving])')
           .waitFor({ timeout: 8000 });
       }
       const button = page.locator(control);

@@ -12,7 +12,7 @@
       if (["", "#home", "#arcade"].includes(location.hash)) {
         preloadImage("/art/pocket-shell.webp", "/art/pocket-shell-512.webp 512w, /art/pocket-shell.webp 1024w", "(max-width: 700px) 62vw, 35vw");
       } else if (location.hash === "#projects") {
-        for (const id of ["RewindRumble", "after-class", "UnderWraps"]) {
+        for (const id of ["RewindRumble", "UnderWraps"]) {
           const plate = "/art/deck/" + id;
           preloadImage(plate + ".webp", plate + "-360.webp 360w, " + plate + ".webp 600w", "(max-width: 700px) 204px, 600px");
         }

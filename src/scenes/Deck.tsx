@@ -38,7 +38,6 @@ const collections = [
 
 const captureSizes = {
   RewindRumble: { width: 1280, height: 720 },
-  "after-class": { width: 1440, height: 900 },
   UnderWraps: { width: 780, height: 616 },
 };
 

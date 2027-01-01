@@ -69,65 +69,6 @@ export const projects = [
     },
   },
   {
-    name: "After Class",
-    repo: "after-class",
-    page: "https://useafterclass.com",
-    linkLabel: "Invite-only beta",
-    stack: "Bun + SQLite",
-    fullTitle: "After Class",
-    artLines: ["After", "Class"],
-    slotNo: "002",
-    rank: "SS-76",
-    rankColors: ["#1b52cf", "#0d2678"],
-    foil: [0.47, 0.85, 1],
-    winCenterY: 0.465,
-    effectCopy: "Explain a lecture in your own words, then jump back to the frame that supports your answer.",
-    capture: {
-      src: "/art/cards/after-class.webp",
-      alt: "After Class study room with a lecture recall prompt",
-    },
-    tags: ["TLA+ VERIFIED", "FRAME RECALL"],
-    resumePitch:
-      "Active-recall study companion for YouTube lectures, backed by a 76-state TLA+ verified save-and-retry flow.",
-    pitch:
-      "An active-recall study companion for YouTube lectures tied back to exact video frames.",
-    hook: "Invite-only beta · 76 TLA+ save states",
-    walkthrough: {
-      label: "Public walkthrough",
-      href: "https://github.com/DerekHertz/after-class#how-it-works",
-    },
-    spec: {
-      headline: "76 finish-and-save states",
-      overview:
-        "An active-recall study companion for YouTube lectures in invite-only beta, with a public walkthrough. Learners explain concepts in their own words, then jump straight back to the supporting frame or caption.",
-      approach:
-        "I designed the study flow to check explanations against source frames, keep skipped footage out of watched progress, and formally model session saves.",
-      tradeoffs:
-        "Counting only watched intervals makes progress honest, though scrubbing through a lecture adds extra playback state to keep aligned.",
-      verified:
-        "A TLA+ model checks 76 finish-and-save states against broken variants, alongside a restart retry test (Issue #95) and skipped-footage playback checks.",
-      proof: [
-        {
-          label: "Save regression",
-          receipt:
-            "The retry test covers a failed save followed by a restart and a single successful save.",
-          href: "https://github.com/DerekHertz/after-class/issues/95",
-          linkText: "Issue #95",
-        },
-        {
-          label: "Formal model",
-          receipt:
-            "check-review-end.sh explores 76 finish-and-save states and checks that broken model variants fail.",
-        },
-        {
-          label: "Playback boundary",
-          receipt:
-            "bun test test/capture.test.ts checks that skipped footage stays outside watched intervals.",
-        },
-      ],
-    },
-  },
-  {
     name: "Under Wraps",
     repo: "UnderWraps",
     page: "https://underwraps-family.vercel.app/demo",
@@ -135,7 +76,7 @@ export const projects = [
     stack: "Next.js + Postgres",
     fullTitle: "Under Wraps",
     artLines: ["Under", "Wraps"],
-    slotNo: "003",
+    slotNo: "002",
     rank: "S-10",
     rankColors: ["#b87a10", "#633806"],
     foil: [1, 0.84, 0.4],
@@ -175,7 +116,7 @@ export const projects = [
         {
           label: "Wishlist order",
           receipt:
-            "I reproduced and fixed unstable ordering when two wishes shared a timestamp.",
+            "Deterministic tie-breaker ordering and regression coverage when two wishes share a timestamp.",
           href: "https://github.com/DerekHertz/UnderWraps/pull/36",
           linkText: "PR #36",
         },
@@ -219,7 +160,7 @@ export const projectDeck = [
     name: "TCP File Transfer",
     fullTitle: "Multithreaded TCP File Transfer",
     artLines: ["TCP File", "Transfer"],
-    slotNo: "004",
+    slotNo: "003",
     rank: "A-04",
     rankColors: ["#bf4932", "#672036"],
     foil: [1, 0.59, 0.35],
@@ -246,7 +187,7 @@ export const projectDeck = [
     name: "Proxy Cache",
     fullTitle: "Proxy Cache",
     artLines: ["Proxy", "Cache"],
-    slotNo: "005",
+    slotNo: "004",
     rank: "A-05",
     rankColors: ["#08756c", "#113e5c"],
     foil: [0.38, 1, 0.79],
@@ -273,7 +214,7 @@ export const projectDeck = [
     name: "gRPC File Sync",
     fullTitle: "gRPC Distributed File System",
     artLines: ["gRPC", "File Sync"],
-    slotNo: "006",
+    slotNo: "005",
     rank: "S-06",
     rankColors: ["#3363a4", "#253469"],
     foil: [0.33, 0.81, 1],
@@ -300,7 +241,7 @@ export const projectDeck = [
     name: "VM Resource Manager",
     fullTitle: "vCPU Scheduler and Memory Coordinator",
     artLines: ["VM Resource", "Manager"],
-    slotNo: "007",
+    slotNo: "006",
     rank: "S-07",
     rankColors: ["#633ea5", "#312567"],
     foil: [0.8, 0.58, 1],
@@ -327,7 +268,7 @@ export const projectDeck = [
     name: "Barrier Sync",
     fullTitle: "Barrier Synchronization",
     artLines: ["Barrier", "Sync"],
-    slotNo: "008",
+    slotNo: "007",
     rank: "A-08",
     rankColors: ["#982967", "#4c184c"],
     foil: [1, 0.52, 0.85],
@@ -354,7 +295,7 @@ export const projectDeck = [
     name: "Async gRPC Store",
     fullTitle: "Async gRPC Store",
     artLines: ["Async", "gRPC Store"],
-    slotNo: "009",
+    slotNo: "008",
     rank: "S-09",
     rankColors: ["#1b5891", "#1e285e"],
     foil: [0.45, 0.85, 1],
@@ -381,7 +322,7 @@ export const projectDeck = [
     name: "MapReduce",
     fullTitle: "MapReduce",
     artLines: ["MapReduce"],
-    slotNo: "010",
+    slotNo: "009",
     rank: "SS-10",
     rankColors: ["#8a4599", "#34265b"],
     foil: [0.85, 0.64, 1],

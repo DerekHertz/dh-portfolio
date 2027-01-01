@@ -66,6 +66,11 @@
   ::view-transition-group(foreground) {
     animation-duration: 280ms;
   }
+  /* Match disappearing Home hardware to foreground when entering Projects. */
+  :root:has(main.projects)::view-transition-group(camera),
+  :root:has(main.projects)::view-transition-group(floppy) {
+    animation-duration: 280ms;
+  }
   ::view-transition {
     pointer-events: none;
   }

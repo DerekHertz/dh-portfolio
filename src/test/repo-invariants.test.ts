@@ -129,14 +129,9 @@ it.each(products)(
     const destination = screen
       .getByRole("link", { name: project.linkLabel })
       .getAttribute("href");
-    if (project.repo === "after-class")
-      expect(
-        screen.getByRole("link", { name: "Public walkthrough" }),
-      ).toHaveAttribute("href", github + "/after-class#how-it-works");
     expect(destination).not.toBe(github + "/" + project.repo);
     const destinations: Record<string, string> = {
       RewindRumble: "https://github.com/DerekHertz/RewindRumble#demo",
-      "after-class": "https://useafterclass.com",
       UnderWraps: "https://underwraps-family.vercel.app/demo",
     };
     if (project.repo in destinations)
@@ -144,7 +139,6 @@ it.each(products)(
     fireEvent.click(screen.getByRole("tab", { name: "Inspect Proof" }));
     const [name, path] = {
       RewindRumble: ["PR #176", "pull/176"],
-      "after-class": ["Issue #95", "issues/95"],
       UnderWraps: ["PR #36", "pull/36"],
     }[project.repo];
     expect(screen.getByRole("link", { name })).toHaveAttribute(

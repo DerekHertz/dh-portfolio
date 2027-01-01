@@ -68,15 +68,6 @@ export function SpecSheet({
                 <a href={project.page} target="_blank" rel="noreferrer">
                   {project.linkLabel} <ArrowUpRight weight="bold" />
                 </a>
-                {"walkthrough" in project && (
-                  <a
-                    href={project.walkthrough.href}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {project.walkthrough.label} <ArrowUpRight weight="bold" />
-                  </a>
-                )}
                 <strong>{productSpec?.headline ?? project.stack}</strong>
               </div>
               {sections.map(([label, field]) => (

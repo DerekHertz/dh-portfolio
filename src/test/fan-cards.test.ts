@@ -16,7 +16,7 @@ const oldCovers = new Set([
   "bc12edae4f50362bf16e988a7cba508524f74dbf06e374da5ffb8445349b68f2",
 ]);
 
-it.each(["RewindRumble", "after-class", "UnderWraps"])(
+it.each(["RewindRumble", "UnderWraps"])(
   "%s uses a new, metadata-free fan card with transparent corners",
   async (repo) => {
     const bytes = readFileSync(`public/art/${repo}.webp`);

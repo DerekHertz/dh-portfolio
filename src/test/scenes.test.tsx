@@ -482,10 +482,10 @@ it("opens the floppy and changes the resume section", async () => {
   for (const copy of [
     "Process Engineer (Software Automation)",
     "May 2024 – Apr 2026",
-    "Built Python computer vision pipelines (OpenCV, EasyOCR) and automated verification checks to catch barcode and microarray errors before high-throughput runs.",
+    "Engineered Python/OpenCV camera barcode and photo-verification checks, concurrent Snowflake/SQL lookup tools, and pandas pipeline aggregation across lab teams.",
     "Research Associate",
     "Sep 2022 – May 2024",
-    "Shipped an internal production web app replacing paper post-experiment forms with a searchable digital record, alongside high-throughput screening.",
+    "Replaced paper post-run evaluation forms with an internal database-backed web app for searchable records and set up the team's GitHub repository.",
   ])
     expect(screen.getByText(copy)).toBeVisible();
   await user.click(button("Next resume section"));
@@ -494,9 +494,6 @@ it("opens the floppy and changes the resume section", async () => {
     "M.S. Computer Science",
     "In progress · Expected May 2028",
     "Computing Systems · OS, Distributed Systems & Networks",
-    "Western Governors University",
-    "B.S. Computer Science",
-    "Completed Dec 2025",
     "Arizona State University",
     "B.S. Biological Sciences",
     "Completed May 2022",
@@ -505,7 +502,6 @@ it("opens the floppy and changes the resume section", async () => {
   await user.click(button("Projects"));
   for (const copy of [
     "Living-room TV party game controlled by phones over local Wi-Fi, gated by 64 automated crowd physics simulations.",
-    "Active-recall study companion for YouTube lectures, backed by a 76-state TLA+ verified save-and-retry flow.",
     "Shared group gift wishlists enforced by Postgres concurrency tests and automated privacy mutation checks.",
   ])
     expect(screen.getByText(copy)).toBeVisible();
@@ -552,7 +548,6 @@ it("opens each hardware spec from the intro and card back and keeps proof naviga
   const user = visit("projects");
   for (const [name, metric, proof] of [
     ["Rewind Rumble", "64 simulated avatar cases", "crowdPush.test.ts"],
-    ["After Class", "76 finish-and-save states", "check-review-end.sh"],
     [
       "Under Wraps",
       "10-way claim race · 4 privacy variants",
@@ -689,26 +684,26 @@ it("uses the same weather on the harbor and project desk and restores live weath
   expect(fetch).toHaveBeenCalledTimes(1);
 });
 
-it("cycles ten projects with the approved back, spec and public links for each", async () => {
+it("cycles nine projects with the approved back, spec and public links for each", async () => {
   const user = visit("projects");
-  expect(projectDeck).toHaveLength(10);
+  expect(projectDeck).toHaveLength(9);
   const independent = screen.getByRole("tab", {
     name: "Independent Projects",
     selected: true,
   });
   expect(document.querySelectorAll(".card-front > .card-plate")).toHaveLength(
-    3,
+    2,
   );
   for (const [i, card] of projectDeck.entries()) {
-    if (i === 3)
+    if (i === 2)
       await user.click(screen.getByRole("tab", { name: "OMSCS Coursework" }));
     const front = button(card.name);
     expect(front).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("heading", { name: card.name })).toBeVisible();
     expect(document.querySelector(".intro .label")).toHaveTextContent(
       card.kind === "coursework"
-        ? `${card.course} · ${card.courseGroup} 0${i - 2} / 07`
-        : `Independent 0${i + 1} / 03`,
+        ? `${card.course} · ${card.courseGroup} 0${i - 1} / 07`
+        : `Independent 0${i + 1} / 02`,
     );
     expect(
       document.querySelector(".tagline [aria-hidden=false]")?.textContent,
@@ -763,7 +758,7 @@ it("cycles ten projects with the approved back, spec and public links for each",
         expect(within(sheet).getByText(receipt)).toBeVisible();
     } else {
       const url =
-        i < 6
+        i < 5
           ? "https://omscs.gatech.edu/cs-6200-introduction-operating-systems"
           : "https://omscs.gatech.edu/cs-6210-advanced-operating-systems";
       for (const surface of [back, sheet]) {
@@ -785,7 +780,7 @@ it("cycles ten projects with the approved back, spec and public links for each",
   expect(button("MapReduce")).toHaveAttribute("aria-pressed", "true");
   await user.click(independent);
   expect(button("Rewind Rumble")).toHaveAttribute("aria-pressed", "true");
-  const side = button("After Class");
+  const side = button("Under Wraps");
   expect(side.tabIndex).toBe(-1);
   await user.click(side);
   expect(button("Flip back")).toHaveFocus();
@@ -929,7 +924,7 @@ it("opens the full resume in place and restores focus on close", async () => {
 it("keeps the active disk, hardware tab and resume section in sync", async () => {
   const user = visit("resume");
   for (const [number, name, proof] of [
-    ["02", "Education", "Western Governors University"],
+    ["02", "Education", "Arizona State University"],
     ["03", "Projects", "Under Wraps"],
     ["01", "Experience", "Research Associate"],
   ]) {

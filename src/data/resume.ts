@@ -7,11 +7,10 @@ type Education = {
   degree: "M.S." | "B.S.";
   field: string;
   concentration?: string;
-  start: Month;
   topics: readonly string[];
 } & (
-  | { status: "in-progress"; expectedEnd: Month; end?: never }
-  | { status: "completed"; end: Month; expectedEnd?: never }
+  | { status: "in-progress"; start: Month; expectedEnd: Month; end?: never }
+  | { status: "completed"; start?: Month; end: Month; expectedEnd?: never }
 );
 
 export type Resume = {
@@ -32,14 +31,9 @@ export type Resume = {
     bullets: readonly [string, ...string[]];
   }[];
   education: readonly Education[];
-  projectIds: readonly ["rewind-rumble", "after-class", "under-wraps"];
+  projectIds: readonly ["under-wraps", "rewind-rumble"];
   skillGroups: readonly {
-    label:
-      | "Languages"
-      | "Frontend"
-      | "Backend & Data"
-      | "Infrastructure"
-      | "AI Engineering";
+    label: "Languages" | "Web & Data" | "Systems & Testing";
     items: readonly string[];
   }[];
   pdf: {
@@ -71,7 +65,7 @@ export const reviewed = {
       start: "2024-05",
       end: "2026-04",
       bullets: [
-        "Built Python computer vision pipelines (OpenCV, EasyOCR) and automated verification checks to catch barcode and microarray errors before high-throughput runs.",
+        "Engineered Python/OpenCV camera barcode and photo-verification checks, concurrent Snowflake/SQL lookup tools, and pandas pipeline aggregation across lab teams.",
       ],
     },
     {
@@ -82,7 +76,7 @@ export const reviewed = {
       start: "2022-09",
       end: "2024-05",
       bullets: [
-        "Shipped an internal production web app replacing paper post-experiment forms with a searchable digital record, alongside high-throughput screening.",
+        "Replaced paper post-run evaluation forms with an internal database-backed web app for searchable records and set up the team's GitHub repository.",
       ],
     },
   ],
@@ -99,69 +93,45 @@ export const reviewed = {
       topics: ["Computing Systems", "OS, Distributed Systems & Networks"],
     },
     {
-      id: "wgu",
-      institution: "Western Governors University",
-      degree: "B.S.",
-      field: "Computer Science",
-      start: "2025-01",
-      status: "completed",
-      end: "2025-12",
-      topics: [],
-    },
-    {
       id: "asu",
       institution: "Arizona State University",
       degree: "B.S.",
       field: "Biological Sciences",
       concentration: "Genetics, Cell & Developmental Biology",
-      start: "2019-08",
       status: "completed",
       end: "2022-05",
       topics: [],
     },
   ],
-  projectIds: ["rewind-rumble", "after-class", "under-wraps"],
+  projectIds: ["under-wraps", "rewind-rumble"],
   skillGroups: [
     {
       label: "Languages",
-      items: ["TypeScript/JavaScript", "Python", "SQL", "C", "C++", "Bash"],
+      items: ["Python", "TypeScript/JavaScript", "SQL", "C/C++", "Rust"],
     },
-    { label: "Frontend", items: ["React", "Next.js"] },
     {
-      label: "Backend & Data",
+      label: "Web & Data",
       items: [
-        "PostgreSQL",
-        "SQLite",
+        "React",
+        "Next.js",
+        "Node.js",
         "FastAPI",
-        "Streamlit",
+        "PostgreSQL",
+        "Drizzle",
         "Snowflake",
-        "OpenCV",
         "pandas",
-        "NumPy",
-        "pytest",
+        "OpenCV",
       ],
     },
     {
-      label: "Infrastructure",
+      label: "Systems & Testing",
       items: [
-        "Docker",
-        "AWS (EC2)",
-        "Terraform",
-        "Git",
-        "GitHub Actions",
         "Linux",
+        "Docker",
         "gRPC",
-        "Protocol Buffers",
-      ],
-    },
-    {
-      label: "AI Engineering",
-      items: [
-        "Claude API",
-        "LLM evaluation & guardrails",
-        "Claude Code",
-        "Codex",
-        "multi-agent workflows",
+        "Playwright",
+        "pytest",
+        "GitHub Actions",
       ],
     },
   ],

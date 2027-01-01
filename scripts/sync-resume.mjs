@@ -105,7 +105,7 @@ function importCv(cvRoot) {
       .join(" ");
     const evidence =
       job.id === "terray-process"
-        ? [/barcode/i, /review/i, /sample/i]
+        ? [/barcode/i, /review/i, /snowflake/i]
         : [/paper/i, /evaluation/i, /record/i];
     requireMatch(
       evidence.every((pattern) => pattern.test(claims)),
@@ -126,7 +126,7 @@ function importCv(cvRoot) {
       return projectId(name === "UnderWraps" ? "Under Wraps" : name);
     });
   requireMatch(
-    isDeepStrictEqual(names.sort(), [...reviewed.projectIds].sort()),
+    isDeepStrictEqual([...names].sort(), [...reviewed.projectIds].sort()),
     "products",
   );
 
@@ -136,24 +136,22 @@ function importCv(cvRoot) {
     const [institution, dates, title] = groups(block, 4).map(plain);
     const entry = reviewed.education[i];
     const active = entry.status === "in-progress";
-    const focus = entry.concentration ? " (" + entry.concentration + ")" : "";
-    requireMatch(
-      dates ===
-        month(entry.start) +
-          " - " +
-          month(entry.end ?? entry.expectedEnd) +
-          (active ? " (expected)" : ""),
-      "degree dates",
-    );
-    requireMatch(
-      title ===
-        entry.degree +
-          " " +
-          entry.field +
-          focus +
-          (active ? ", in progress" : ""),
-      "degree",
-    );
+    const expectedDates = active
+      ? month(entry.start) + " - " + month(entry.expectedEnd) + " (expected)"
+      : entry.start
+        ? month(entry.start) + " - " + month(entry.end)
+        : month(entry.end);
+    requireMatch(dates === expectedDates, "degree dates");
+    const baseTitle = entry.degree + " " + entry.field;
+    const validTitles = entry.concentration
+      ? [
+          `${baseTitle} (${entry.concentration})`,
+          `${baseTitle} (${entry.concentration}, Part-Time)`,
+          `${baseTitle} (${entry.concentration}), in progress`,
+          `${baseTitle} (${entry.concentration}, Part-Time), in progress`,
+        ]
+      : [baseTitle, `${baseTitle}, in progress`];
+    requireMatch(validTitles.includes(title), "degree");
     if (active)
       requireMatch(
         /\bOS\b/.test(block) && /\bNetworks\b/.test(block),
@@ -327,7 +325,7 @@ function main() {
   console.log(
     "Résumé " +
       (values.check ? "checked" : values.write ? "written" : "dry run") +
-      " · 2 roles, 3 degrees, 3 projects · 1 page, " +
+      ` · ${data.experience.length} roles, ${data.education.length} degrees, ${data.projectIds.length} projects · 1 page, ` +
       pdf.length +
       " bytes · " +
       record.pdf.sha256,

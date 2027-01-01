@@ -107,6 +107,7 @@ function drawCatEarDH(
 
 const fronts = new Map<string, HTMLCanvasElement>();
 const backs = new Map<string, HTMLCanvasElement>();
+// The unpremultiplied bitmap snapshot reads pixels back on every stage mount.
 const bitmapOptions = { premultiplyAlpha: "none" } as const;
 
 export function hasGreedFrames(card: ProjectCard) {
@@ -119,7 +120,7 @@ export async function createGreedFrontBitmap(card: ProjectCard) {
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   ctx.clearRect(0, 0, W, H);
 
   // Outer brushed pearl-silver / warm champagne metallic plate
@@ -392,7 +393,7 @@ export async function createGreedBackBitmap(card: ProjectCard) {
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   ctx.clearRect(0, 0, W, H);
 
   const gold = "#f3d89c";

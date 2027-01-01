@@ -15,7 +15,11 @@ import "@testing-library/jest-dom/vitest";
 import { DeskTitle } from "../scenes/Desk";
 import { Deck } from "../scenes/Deck";
 import Deck3dStage from "../scenes/Deck3dStage";
-import { warmDeckBlobs } from "../scenes/deck3dEngine";
+import {
+  acquireWebGpu,
+  warmDeckBlobs,
+  warmDeckStage,
+} from "../scenes/deck3dEngine";
 import {
   createGreedBackBitmap,
   createGreedFrontBitmap,
@@ -91,6 +95,7 @@ it("reuses drawn front and back canvases while creating fresh bitmaps", async ()
     const card = projectDeck[0];
     await createGreedFrontBitmap(card);
     await createGreedBackBitmap(card);
+    expect(getContext).toHaveBeenCalledWith("2d", { willReadFrequently: true });
     const [[front], [back]] = bitmap.mock.calls;
     expect(front).not.toBe(back);
     for (const canvas of [front, back])
@@ -114,6 +119,77 @@ it("keeps camera and floppy transitions without morphing the project fan", () =>
   expect(css).toMatch(/view-transition-name:\s*camera\b/);
   expect(css).toMatch(/view-transition-name:\s*floppy\b/);
   expect(css).not.toMatch(/view-transition-name:\s*cards\b/);
+  expect(css).toMatch(
+    /:root:has\(main\.projects\)::view-transition-group\(camera\)[\s\S]*animation-duration:\s*280ms/,
+  );
+  const deckCss = readFileSync("src/scenes/deck.css", "utf8");
+  expect(deckCss).toMatch(
+    /\.deck-stage\[data-entering="true"\][^}]*transition:\s*opacity\s+180ms/,
+  );
+  expect(deckCss).toMatch(
+    /\[data-light="night"\]\s*\.deck:not\(\[data-gpu="ready"\]\)\s*\.card-front/,
+  );
+});
+
+it("caches warmed WebGPU pipelines until loss and defers GPU warmup during transitions or reduced motion", async () => {
+  let lose!: () => void;
+  let resolvePipelines!: () => void;
+  const gate = new Promise<void>((r) => (resolvePipelines = r));
+  const createRenderPipelineAsync = vi.fn(async () => {
+    await gate;
+    return {};
+  });
+  const makeDevice = () => ({
+    lost: new Promise<void>((r) => (lose = r)),
+    createBuffer: () => ({
+      getMappedRange: () => new ArrayBuffer(16384),
+      unmap: () => {},
+    }),
+    createSampler: () => ({}),
+    createShaderModule: () => ({}),
+    createRenderPipelineAsync,
+    destroy: vi.fn(),
+  });
+  const requestAdapter = vi.fn(async () => ({
+    requestDevice: vi.fn(async () => makeDevice()),
+  }));
+  vi.stubGlobal("navigator", {
+    gpu: { requestAdapter, getPreferredCanvasFormat: () => "bgra8unorm" },
+  });
+  vi.stubGlobal("GPUBufferUsage", { VERTEX: 1, INDEX: 2 });
+  try {
+    Object.defineProperty(document, "activeViewTransition", {
+      configurable: true,
+      value: { finished: Promise.resolve() },
+    });
+    warmDeckStage();
+    expect(requestAdapter).not.toHaveBeenCalled();
+    Reflect.deleteProperty(document, "activeViewTransition");
+
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    warmDeckStage();
+    expect(requestAdapter).not.toHaveBeenCalled();
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    warmDeckStage();
+    const first = acquireWebGpu();
+    await waitFor(() =>
+      expect(createRenderPipelineAsync).toHaveBeenCalledTimes(2),
+    );
+    resolvePipelines();
+    const shared = await first;
+    expect(await acquireWebGpu()).toBe(shared);
+    expect(requestAdapter).toHaveBeenCalledTimes(1);
+
+    lose();
+    await Promise.resolve();
+    expect(shared?.lost.aborted).toBe(true);
+    const second = await acquireWebGpu();
+    expect(second).not.toBe(shared);
+    expect(requestAdapter).toHaveBeenCalledTimes(2);
+  } finally {
+    Reflect.deleteProperty(document, "activeViewTransition");
+    vi.unstubAllGlobals();
+  }
 });
 
 it("skips texture downloads when neither 3D backend is available", () => {
@@ -194,9 +270,9 @@ it("frames visible plates in stack order across collection wraps", () => {
         "true",
       );
   }
-  checkSlots([0, 1, 2]);
+  checkSlots([0, 1]);
   fireEvent.click(screen.getByLabelText("Next project"));
-  checkSlots([2, 0, 1]);
+  checkSlots([1, 0]);
   fireEvent.click(screen.getByRole("tab", { name: "OMSCS Coursework" }));
   checkSlots([0, 1, 2, 5, 6]);
   fireEvent.click(screen.getByLabelText("Previous project"));
@@ -254,7 +330,7 @@ it("retries the 3D stage on a fresh visit after playing offline", async () => {
     const first = render(<Deck />);
     await waitFor(() => expect(offline).toHaveBeenCalled());
     fireEvent.click(screen.getByLabelText("Next project"));
-    expect(screen.getByRole("heading", { name: "After Class" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Under Wraps" })).toBeVisible();
     expect(first.container.querySelector(".deck")).toHaveAttribute(
       "data-gpu",
       "fallback",
@@ -292,7 +368,7 @@ it("keeps CSS cards playable when the 3D chunk fails to load", async () => {
       "data-gpu",
       "fallback",
     );
-    expect(screen.getByLabelText("After Class details")).toBeVisible();
+    expect(screen.getByLabelText("Under Wraps details")).toBeVisible();
   } finally {
     vi.doUnmock("../scenes/Deck3dStage");
     vi.resetModules();
@@ -335,15 +411,14 @@ it("switches collections with roving focus and resets the visible card and back"
     expect(screen.getByRole("tab", { selected: true })).toHaveFocus();
     expect(course ? coursework : independent).toHaveFocus();
     expect(container.querySelector(".intro .label")).toHaveTextContent(
-      course ? "CS 6200 · GIOS 01 / 07" : "Independent 01 / 03",
+      course ? "CS 6200 · GIOS 01 / 07" : "Independent 01 / 02",
     );
   }
 });
 
-it("prints ten native foil fronts with serials, two tags and product-only captures", () => {
+it("prints nine native foil fronts with serials, two tags and product-only captures", () => {
   const tags = [
     ["RUST PHYSICS", "LOCAL WI-FI"],
-    ["TLA+ VERIFIED", "FRAME RECALL"],
     ["CLAIM RACE", "PRIVACY MUTANTS"],
     ["TCP SOCKETS", "THREAD POOL"],
     ["POSIX QUEUE", "SHARED MEMORY"],
@@ -361,11 +436,11 @@ it("prints ten native foil fronts with serials, two tags and product-only captur
   );
   const next = screen.getByRole("button", { name: "Next project" });
   projectDeck.forEach((card, i) => {
-    if (i === 3)
+    if (i === 2)
       fireEvent.click(screen.getByRole("tab", { name: "OMSCS Coursework" }));
     expect(
       container.querySelectorAll(".card-front > .card-plate"),
-    ).toHaveLength(i < 3 ? 3 : 5);
+    ).toHaveLength(i < 2 ? 2 : 5);
     const front = container.querySelector('.card-front[aria-pressed="true"]')!;
     expect(front).toHaveAttribute("aria-label", card.name);
     const plate = front.querySelector("img.card-plate");
@@ -378,7 +453,6 @@ it("prints ten native foil fronts with serials, two tags and product-only captur
     ).toEqual(
       [
         ["Rewind", "Rumble"],
-        ["After", "Class"],
         ["Under", "Wraps"],
         ["TCP File", "Transfer"],
         ["Proxy", "Cache"],
@@ -406,11 +480,11 @@ it("prints ten native foil fronts with serials, two tags and product-only captur
     );
     fireEvent.click(front);
     const shot = front.nextElementSibling?.querySelector("img");
-    if (i < 3) {
+    if (i < 2) {
       expect(shot).toHaveAttribute(
         "src",
         "/art/cards/" +
-          ["rewind-rumble", "after-class", "under-wraps"][i] +
+          ["rewind-rumble", "under-wraps"][i] +
           ".webp",
       );
       expect(shot?.alt).toBeTruthy();
@@ -424,7 +498,7 @@ it("frames every back in the front's prismatic rim", () => {
   const next = screen.getByRole("button", { name: "Next project" });
   expect(container.querySelector(".card-back > .card-rim")).toBeNull();
   projectDeck.forEach((card, i) => {
-    if (i === 3)
+    if (i === 2)
       fireEvent.click(screen.getByRole("tab", { name: "OMSCS Coursework" }));
     fireEvent.click(
       container.querySelector('.card-front[aria-pressed="true"]')!,
@@ -460,23 +534,19 @@ it("turns a side card over in place and keeps tab and arrow navigation on the vi
     expect(link).toHaveAttribute("href", "/work/");
   }
   expectOnlyWorkIndex();
-  await user.click(screen.getByRole("button", { name: "After Class" }));
+  await user.click(screen.getByRole("button", { name: "Under Wraps" }));
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.getByRole("button", { name: "Flip back" })).toHaveFocus();
   await user.tab();
-  const beta = screen.getByRole("link", { name: "Invite-only beta" });
-  expect(beta).toHaveFocus();
-  expect(beta).toHaveAttribute("href", "https://useafterclass.com");
+  const demo = screen.getByRole("link", { name: "Interactive demo" });
+  expect(demo).toHaveFocus();
+  expect(demo).toHaveAttribute("href", "https://underwraps-family.vercel.app/demo");
   await user.keyboard("{Escape}");
   expectOnlyWorkIndex();
-  expect(screen.getByRole("button", { name: "After Class" })).toHaveFocus();
-  await user.keyboard("{Enter}{ArrowRight}");
   expect(screen.getByRole("button", { name: "Under Wraps" })).toHaveFocus();
+  await user.keyboard("{Enter}{ArrowRight}");
+  expect(screen.getByRole("button", { name: "Rewind Rumble" })).toHaveFocus();
   await user.keyboard("{Enter}");
-  expect(
-    screen.getByRole("link", { name: "Interactive demo" }),
-  ).toHaveAttribute("href", "https://underwraps-family.vercel.app/demo");
-  await user.keyboard("{ArrowRight}{Enter}");
   expect(screen.getByRole("link", { name: "Demo gallery" })).toHaveAttribute(
     "href",
     "https://github.com/DerekHertz/RewindRumble#demo",
@@ -541,7 +611,11 @@ it("keeps reduced motion static even with WebGPU available", () => {
       "reduced",
     );
     expect(container.querySelector(".card-gpu")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Next project"));
+    expect(screen.getByRole("heading", { name: "Under Wraps" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Flip card" }));
+    expect(screen.getByLabelText("Flip back")).toBeVisible();
+    expect(container.querySelector(".deck-stage")).toBeNull();
     expect(container.querySelector(".card-gpu")).toBeNull();
     expect(requestAdapter).not.toHaveBeenCalled();
   } finally {

@@ -18,7 +18,7 @@
 
 I built my portfolio around the translucent cherry-red gadgets on one desk. Pick up the floppy disk to read my résumé, open the Sidekick to write me a note, or choose one of my cats to play a game. Momo, Gojo and Fuji hang from the pocket pet as embroidered charms.
 
-The project deck holds 10 holographic acrylic cards with a cracked-diamond finish. The light across them changes with live Berkeley weather. When it rains here, a WebGL2 shader projects raindrops through the window onto the desk.
+The project deck holds 9 holographic acrylic cards with a cracked-diamond finish. The light across them changes with live Berkeley weather. When it rains here, a WebGL2 shader projects raindrops through the window onto the desk.
 
 ## 02 · Tour of the desk
 
@@ -70,7 +70,6 @@ Nine illustrated sticky notes rotate on the desk. Turn on sound to hear the hard
 | Project                                                          | Stack              | What I built                                                                                                               |
 | ---------------------------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------- |
 | [Rewind Rumble](https://github.com/DerekHertz/RewindRumble#demo) | Rust + React       | A living-room game where friends use their phones as buzzers over local Wi-Fi and guess what happens next in a video clip. |
-| [After Class](https://useafterclass.com)                         | Bun + SQLite       | An invite-only study tool for YouTube lectures. Explain an idea in your own words, then check the exact frame or caption.  |
 | [Under Wraps](https://underwraps-family.vercel.app/demo)         | Next.js + Postgres | A shared wishlist where everyone except the recipient can see that a gift is taken.                                        |
 
 The other seven cards cover my Georgia Tech OMSCS systems coursework. CS 6200 covers multithreaded file transfers, a proxy cache and a distributed file system. CS 6210 covers virtual CPU scheduling and memory management, synchronization barriers, an asynchronous gRPC store and MapReduce.

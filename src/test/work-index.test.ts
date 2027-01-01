@@ -120,7 +120,6 @@ it("keeps demos, repositories, walkthroughs and regression evidence with their p
     const urls = links(article);
     expect(urls).toContain(card.page);
     expect(urls).toContain(github + "/" + card.repo);
-    if ("walkthrough" in card) expect(urls).toContain(card.walkthrough.href);
     expect(article.textContent).toContain(card.spec.headline);
     for (const proof of card.spec.proof) {
       expect(article.textContent).toContain(proof.receipt);

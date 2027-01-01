@@ -344,15 +344,11 @@ async function loadBitmap(url: string, signal: AbortSignal) {
   });
 }
 
-async function webGpu(
-  canvas: HTMLCanvasElement,
-  dev: GPUDevice,
-  cards: Layers[],
-): Promise<Renderer> {
-  const ctx = canvas.getContext("webgpu") as GPUCanvasContext | null;
-  if (!ctx) throw new Error("No WebGPU surface");
-  const format = navigator.gpu.getPreferredCanvasFormat();
-  ctx.configure({ device: dev, format, alphaMode: "premultiplied" });
+type WebGpuShared = Awaited<ReturnType<typeof prepareWebGpu>> & {
+  lost: AbortSignal;
+};
+
+async function prepareWebGpu(dev: GPUDevice, format: GPUTextureFormat) {
   const mkBuf = (data: Float32Array | Uint16Array, usage: number) => {
     const b = dev.createBuffer({
       size: (data.byteLength + 3) & ~3,
@@ -381,7 +377,7 @@ async function webGpu(
   const cardMod = dev.createShaderModule({ code: CARD_WGSL });
   const shadowMod = dev.createShaderModule({ code: SHADOW_WGSL });
 
-  const cardPipeline = await dev.createRenderPipelineAsync({
+  const card = dev.createRenderPipelineAsync({
     layout: "auto",
     vertex: {
       module: cardMod,
@@ -415,7 +411,7 @@ async function webGpu(
     },
   });
 
-  const shadowPipeline = await dev.createRenderPipelineAsync({
+  const shadow = dev.createRenderPipelineAsync({
     layout: "auto",
     vertex: {
       module: shadowMod,
@@ -459,6 +455,108 @@ async function webGpu(
     },
   });
 
+  const [cardPipeline, shadowPipeline] = await Promise.all([card, shadow]);
+  return {
+    device: dev,
+    format,
+    cardPipeline,
+    shadowPipeline,
+    cardVB,
+    cardIB,
+    shadowVB,
+    shadowIB,
+    sampler,
+  };
+}
+
+// Share only immutable geometry and pipelines. Each stage owns its canvas,
+// uniforms and textures, and detaches its loss listener when it unmounts.
+let cached: { gpu: GPU; pending: Promise<WebGpuShared | null> } | undefined;
+
+export function acquireWebGpu() {
+  const gpu = navigator.gpu;
+  if (cached && cached.gpu === gpu) return cached.pending;
+  const invalidate = () => {
+    if (cached?.pending === pending) cached = undefined;
+  };
+  const pending = (async () => {
+    const adapter =
+      (await gpu.requestAdapter({ powerPreference: "low-power" })) ??
+      (await gpu.requestAdapter());
+    if (!adapter) {
+      invalidate();
+      return null;
+    }
+    const device = await adapter.requestDevice();
+    const lost = new AbortController();
+    void device.lost.then(() => {
+      invalidate();
+      lost.abort();
+    });
+    try {
+      const resources = await prepareWebGpu(
+        device,
+        gpu.getPreferredCanvasFormat(),
+      );
+      lost.signal.throwIfAborted();
+      return { ...resources, lost: lost.signal };
+    } catch (error) {
+      device.destroy();
+      throw error;
+    }
+  })();
+  cached = { gpu, pending };
+  void pending.catch(invalidate);
+  return pending;
+}
+
+export function warmDeckStage() {
+  if (
+    !navigator.gpu ||
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ||
+    (document as Document & { activeViewTransition?: ViewTransition | null })
+      .activeViewTransition
+  )
+    return;
+  void acquireWebGpu().catch(() => undefined);
+}
+
+function webGpu(
+  canvas: HTMLCanvasElement,
+  shared: WebGpuShared,
+  cards: Layers[],
+  signal: AbortSignal,
+): Renderer {
+  const {
+    device: dev,
+    format,
+    cardPipeline,
+    shadowPipeline,
+    cardVB,
+    cardIB,
+    shadowVB,
+    shadowIB,
+    sampler,
+  } = shared;
+  const ctx = canvas.getContext("webgpu") as GPUCanvasContext | null;
+  if (!ctx) throw new Error("No WebGPU surface");
+  ctx.configure({ device: dev, format, alphaMode: "premultiplied" });
+
+  const ownedTextures: GPUTexture[] = [];
+  const ownedBuffers: GPUBuffer[] = [];
+
+  let depthTex: GPUTexture;
+  signal.addEventListener(
+    "abort",
+    () => {
+      depthTex?.destroy();
+      for (const tex of ownedTextures) tex.destroy();
+      for (const buf of ownedBuffers) buf.destroy();
+      ctx.unconfigure();
+    },
+    { once: true },
+  );
+
   const uploadTex = (bmp: ImageBitmap) => {
     const tex = dev.createTexture({
       size: [bmp.width, bmp.height, 1],
@@ -468,6 +566,7 @@ async function webGpu(
         GPUTextureUsage.COPY_DST |
         GPUTextureUsage.RENDER_ATTACHMENT,
     });
+    ownedTextures.push(tex);
     dev.queue.copyExternalImageToTexture({ source: bmp }, { texture: tex }, [
       bmp.width,
       bmp.height,
@@ -480,6 +579,7 @@ async function webGpu(
       size: 256,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
+    ownedBuffers.push(ub);
     const artTex = uploadTex(c.art);
     const distTex = uploadTex(c.distant);
     const zoneTex = uploadTex(c.zones);
@@ -505,6 +605,7 @@ async function webGpu(
       size: 80,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
+    ownedBuffers.push(ub);
     const bg = dev.createBindGroup({
       layout: shadowPipeline.getBindGroupLayout(0),
       entries: [{ binding: 0, resource: { buffer: ub } }],
@@ -512,7 +613,6 @@ async function webGpu(
     return { ub, bg, data: new Float32Array(20) };
   });
 
-  let depthTex: GPUTexture;
   return {
     resize(w: number, h: number) {
       if (canvas.width !== w || canvas.height !== h || !depthTex) {
@@ -598,31 +698,51 @@ async function webGpu(
   };
 }
 
-function webGl(gl: WebGL2RenderingContext, cards: Layers[]): Renderer {
-  function compile(type: number, src: string) {
-    const sh = gl.createShader(type)!;
-    gl.shaderSource(sh, src);
-    gl.compileShader(sh);
-    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-      throw new Error(gl.getShaderInfoLog(sh) || "Shader compile failed");
-    }
-    return sh;
-  }
-
+async function prepareWebGlPrograms(
+  gl: WebGL2RenderingContext,
+  signal: AbortSignal,
+) {
+  const parallel = gl.getExtension("KHR_parallel_shader_compile");
   function link(vs: string, fs: string) {
-    const p = gl.createProgram();
-    gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
-    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
-    gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
-      throw new Error(gl.getProgramInfoLog(p) || "Program link failed");
+    const program = gl.createProgram();
+    for (const [type, source] of [
+      [gl.VERTEX_SHADER, vs],
+      [gl.FRAGMENT_SHADER, fs],
+    ] as const) {
+      const shader = gl.createShader(type)!;
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      gl.attachShader(program, shader);
+      gl.deleteShader(shader);
     }
-    return p;
+    gl.linkProgram(program);
+    return program;
   }
 
   const cardProg = link(CARD_GLSL_VS, CARD_GLSL_FS);
   const shadowProg = link(SHADOW_GLSL_VS, SHADOW_GLSL_FS);
+  for (const program of [cardProg, shadowProg]) {
+    // LINK_STATUS and COMPILE_STATUS can both block until compilation ends.
+    while (
+      parallel &&
+      !gl.isContextLost() &&
+      !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)
+    ) {
+      await new Promise(requestAnimationFrame);
+      signal.throwIfAborted();
+    }
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      throw new Error(gl.getProgramInfoLog(program) || "Program link failed");
+    }
+  }
+  return { cardProg, shadowProg };
+}
 
+function webGl(
+  gl: WebGL2RenderingContext,
+  { cardProg, shadowProg }: Awaited<ReturnType<typeof prepareWebGlPrograms>>,
+  cards: Layers[],
+): Renderer {
   const cardVao = gl.createVertexArray();
   gl.bindVertexArray(cardVao);
   const cvb = gl.createBuffer();
@@ -794,14 +914,13 @@ export async function createStack(
   canvas: HTMLCanvasElement,
   deck: HTMLElement,
   cards: readonly ProjectCard[],
-  device: GPUDevice | null,
+  shared: WebGpuShared | null,
   signal: AbortSignal,
   current: () => Selection,
   change: (selection: Selection) => void,
   ready: () => void,
 ) {
-  warmDeckBlobs(cards);
-  const gl = device
+  const gl = shared
     ? null
     : canvas.getContext("webgl2", {
         powerPreference: "low-power",
@@ -810,7 +929,7 @@ export async function createStack(
         premultipliedAlpha: true,
         depth: true,
       });
-  if (!device && !gl) throw new Error("3D unavailable");
+  if (!shared && !gl) throw new Error("3D unavailable");
   signal.addEventListener(
     "abort",
     () => gl?.getExtension("WEBGL_lose_context")?.loseContext(),
@@ -826,8 +945,7 @@ export async function createStack(
     bitmaps.push(image);
     return image;
   }
-  let backend: Renderer;
-  try {
+  async function loadLayers() {
     await document.fonts.ready;
     signal.throwIfAborted();
     const layers: Layers[] = [];
@@ -846,10 +964,19 @@ export async function createStack(
       ]);
       layers.push({ art, distant, zones, frame, back });
     }
+    return layers;
+  }
+
+  let backend: Renderer;
+  try {
+    const [layers, programs] = await Promise.all([
+      loadLayers(),
+      gl && prepareWebGlPrograms(gl, signal),
+    ]);
     signal.throwIfAborted();
-    backend = device
-      ? await webGpu(canvas, device, layers)
-      : webGl(gl!, layers);
+    backend = shared
+      ? webGpu(canvas, shared, layers, signal)
+      : webGl(gl!, programs!, layers);
   } finally {
     for (const image of bitmaps) image.close();
   }
@@ -1133,7 +1260,7 @@ export async function createStack(
     backend.resize(w, h);
     const aspect = width / height;
     camPos = [0, 0.05, Math.max(8.2, 5.25 / aspect)];
-    proj = mat4Perspective(FOV_RAD, aspect, 0.1, 45, !!device);
+    proj = mat4Perspective(FOV_RAD, aspect, 0.1, 45, !!shared);
     view = mat4LookAt(camPos, [0, 0, 0], [0, 1, 0]);
     vp = mat4Mul(proj, view);
   }
@@ -1194,9 +1321,12 @@ export async function createStack(
 
   function stepSim(dt: number) {
     sim.time += dt;
-    // Let the projected controls settle under a stationary pointer.
+    // Let the projected controls settle under a stationary pointer, and ease
+    // idle sway in smoothly after the cross-fade.
     const idle =
-      sim.dragMode || sim.flipped ? 0 : 0.14 * Math.sin(sim.time * 1.58);
+      sim.dragMode || sim.flipped
+        ? 0
+        : 0.14 * Math.min(1, sim.time * 1.4) * Math.sin(sim.time * 1.58);
     const tx = clamp(sim.pointerX * 1.15 + idle, -1, 1);
     const ty = clamp(sim.pointerY + 0.4 * idle, -1, 1);
     sim.tiltX = lerp(sim.tiltX, tx, 1 - Math.exp(-dt * 9.6));

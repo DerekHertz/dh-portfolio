@@ -1,5 +1,5 @@
 import { preloadRoute } from "./routeModules";
-import { preloadDeck3dStage } from "./deckStageLoader";
+import { cancelDeckWarmup, warmProjectsStage } from "./deckStageLoader";
 import type { Page } from "../routes";
 
 const assets: Record<Page, string[]> = {
@@ -88,18 +88,14 @@ export function promoteRoute(page: Page, night: boolean) {
   candidate = [];
   prune();
   active.forEach((url) => void decodeAsset(url, "high"));
+  cancelDeckWarmup();
 }
 
 export function routeIntent(page: Page) {
   function warm() {
     cancelIdle();
-    void preloadRoute(page).then(() => {
-      if (
-        page === "projects" &&
-        !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-      )
-        void preloadDeck3dStage();
-    });
+    void preloadRoute(page);
+    if (page === "projects") warmProjectsStage();
     candidate = candidateAssets(page);
     prune();
     candidate.forEach(
@@ -122,7 +118,13 @@ export function routeIntent(page: Page) {
         .catch(() => {});
     }
   }
-  return { onPointerEnter: warm, onFocus: warm, onPointerDown: warm };
+  return {
+    onPointerEnter: warm,
+    onFocus: warm,
+    onPointerDown: warm,
+    onPointerLeave: page === "projects" ? cancelDeckWarmup : undefined,
+    onBlur: page === "projects" ? cancelDeckWarmup : undefined,
+  };
 }
 
 function constrained() {
